@@ -1,6 +1,6 @@
 /* Kauê — portal: página inicial, tutorial e marca (usa as fontes e cores de kaue.css) */
 body.portal { background: var(--fundo); }
-.portal-topo { background: var(--mata); color: var(--palha); }
+.portal-topo { background: var(--jenipapo); color: var(--palha); }
 .portal-topo .barra { max-width: 1120px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 20px; }
 .portal-topo .marca img { height: 38px; display: block; }
 .portal-topo nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
@@ -13,12 +13,15 @@ body.portal { background: var(--fundo); }
 .botao.claro:hover { background: rgba(241, 234, 216, .12); }
 
 /* hero */
-.hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 36px; align-items: center; background: var(--mata); color: var(--palha);
+.hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 36px; align-items: center; background: var(--palha); color: var(--jenipapo);
   margin: 0 -20px; padding: 44px 20px 56px; border-radius: 0 0 28px 28px; }
 .hero h1 { font-size: clamp(32px, 4.4vw, 52px); line-height: 1.04; margin: 14px 0 16px; letter-spacing: -0.3px; }
 .hero p { font-size: 18px; line-height: 1.55; margin: 0 0 18px; max-width: 560px; }
-.hero .hero-nota { font-size: 14.5px; opacity: .85; margin-top: 14px; }
-.selo-fase { display: inline-block; background: var(--palha); color: var(--mata); font-weight: 700; font-size: 13.5px; padding: 5px 12px; border-radius: 999px; letter-spacing: .3px; }
+.hero .hero-nota { font-size: 14.5px; opacity: .9; margin-top: 14px; }
+.hero .hero-nota a { color: var(--jenipapo); font-weight: 700; text-decoration: underline; text-decoration-color: var(--urucum); text-underline-offset: 2px; }
+.hero .botao.claro { border-color: var(--jenipapo); color: var(--jenipapo); }
+.hero .botao.claro:hover { background: rgba(22, 32, 42, .06); color: var(--jenipapo); }
+.selo-fase { display: inline-block; background: var(--urucum); color: var(--palha); font-weight: 700; font-size: 13.5px; padding: 5px 12px; border-radius: 999px; letter-spacing: .3px; }
 .hero-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
 .hero-telas { position: relative; min-height: 360px; }
 .hero-telas .tela-pc { width: 88%; border-radius: 10px; box-shadow: 0 18px 40px rgba(0,0,0,.35); background: #fff; }
@@ -33,11 +36,11 @@ body.portal { background: var(--fundo); }
 .secao.clara { background: #fff; margin: 32px -20px 0; padding: 44px 20px 36px; border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); }
 .passos-portal { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .passos-portal li { background: #fff; border: 1px solid var(--linha); border-radius: 18px; padding: 20px; }
-.passos-portal .n { display: inline-flex; width: 40px; height: 40px; border-radius: 50%; background: var(--mata); color: var(--palha); font: 20px var(--titulo); align-items: center; justify-content: center; }
+.passos-portal .n { display: inline-flex; width: 40px; height: 40px; border-radius: 50%; background: var(--urucum); color: var(--palha); font: 20px var(--titulo); align-items: center; justify-content: center; }
 .passos-portal h3 { margin: 12px 0 6px; font-size: 20px; }
 .passos-portal p { margin: 0; color: #333; }
 .recursos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
-.recursos div { border-top: 3px solid var(--mata); padding-top: 12px; }
+.recursos div { border-top: 3px solid var(--urucum); padding-top: 12px; }
 .recursos h3 { font-size: 18px; margin-bottom: 6px; }
 .recursos p { margin: 0; color: #333; font-size: 15.5px; }
 .assistente { display: grid; grid-template-columns: 300px 1fr; gap: 36px; align-items: center; }
@@ -51,16 +54,18 @@ body.portal { background: var(--fundo); }
 .convite { background: var(--jenipapo); color: var(--palha); border-radius: 26px; padding: 40px 32px; margin-top: 40px; text-align: center; }
 .convite p { max-width: 640px; margin: 0 auto 20px; font-size: 17.5px; }
 .convite .hero-acoes { justify-content: center; }
+.convite .botao.principal { background: var(--palha); border-color: var(--palha); color: var(--jenipapo); }
+.convite .botao.principal:hover { background: #fff; }
 
 /* tutorial */
-.cabeca-pagina { background: var(--mata); color: var(--palha); margin: 0 -20px; padding: 36px 20px 40px; border-radius: 0 0 28px 28px; }
+.cabeca-pagina { background: var(--palha); color: var(--jenipapo); margin: 0 -20px; padding: 36px 20px 40px; border-radius: 0 0 28px 28px; }
 .cabeca-pagina h1 { font-size: clamp(30px, 4vw, 44px); margin: 0 0 8px; }
 .cabeca-pagina p { font-size: 17.5px; margin: 0; max-width: 720px; }
 /* marca */
 .duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 .duas-colunas p { font-size: 17px; line-height: 1.6; margin: 0 0 14px; }
 .centro-v { align-items: center; }
-.simbolo-grande { background: var(--mata); border-radius: 26px; padding: 34px; text-align: center; }
+.simbolo-grande { background: var(--jenipapo); border-radius: 26px; padding: 34px; text-align: center; }
 .simbolo-grande img { width: min(260px, 70%); }
 .lista-marca { padding-left: 20px; font-size: 16.5px; line-height: 1.55; }
 .lista-marca li { margin: 8px 0; }
@@ -78,7 +83,7 @@ body.portal { background: var(--fundo); }
 .tipo .amostra-tipo { font-size: 54px; margin: 0 0 8px; line-height: 1.1; color: var(--jenipapo); }
 .amostra-tipo.cal { font-family: var(--titulo); }
 .amostra-tipo.atk { font-family: var(--texto); font-size: 44px; }
-.amostra-tipo.mono { font-family: var(--mono); font-size: 26px; color: var(--mata); }
+.amostra-tipo.mono { font-family: var(--mono); font-size: 26px; color: var(--jenipapo); }
 .tipo p { font-size: 15.5px; }
 .versoes-marca { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .versoes-marca figure { margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--linha); background: #fff; }
@@ -121,9 +126,9 @@ body.portal { background: var(--fundo); }
 .versoes-marca figure.prancha { grid-column: 1 / -1; }
 .versoes-marca figure.prancha img { max-width: 760px; margin: 0 auto; }
 
-/* vídeo no topo: o fundo verde dele se funde com o verde da página */
+/* vídeo no topo (o vídeo novo, com a marca nova, vem na etapa 6) */
 .hero-video { display: flex; justify-content: center; }
-.hero-video video { width: 100%; max-width: 540px; aspect-ratio: 1; display: block; border-radius: 18px; background: var(--mata); }
+.hero-video video { width: 100%; max-width: 540px; aspect-ratio: 1; display: block; border-radius: 18px; background: var(--jenipapo); box-shadow: 0 14px 30px rgba(22, 32, 42, .18); }
 
 /* slogan */
 .cabeca-pagina .slogan { font: 22px var(--titulo); margin-top: 6px; opacity: .92; }
@@ -131,10 +136,10 @@ body.portal { background: var(--fundo); }
 
 /* página Sobre */
 .sobre-intro .secao-lead { font-size: 19px; max-width: 820px; }
-.sobre-intro a { color: var(--mata); font-weight: 700; }
+.sobre-intro a { color: var(--jenipapo); font-weight: 700; }
 .resolve { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
 .resolve div { background: #fff; border: 1px solid var(--linha); border-radius: 16px; padding: 16px; }
-.resolve .dor { font-weight: 700; color: var(--jenipapo); border-bottom: 2px solid var(--mata); padding-bottom: 8px; margin: 0 0 8px; }
+.resolve .dor { font-weight: 700; color: var(--jenipapo); border-bottom: 2px solid var(--urucum); padding-bottom: 8px; margin: 0 0 8px; }
 .resolve p { margin: 0; font-size: 15.5px; }
 .principios { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
 .principios h3 { font-size: 19px; margin: 0 0 6px; }
@@ -144,7 +149,7 @@ body.portal { background: var(--fundo); }
 .foto-autor img { width: 100%; height: auto; border-radius: 22px; display: block; box-shadow: 0 16px 34px rgba(0,0,0,.18); }
 .historia-texto { max-width: 720px; font-size: 17.5px; line-height: 1.65; }
 .historia-texto h2 { margin-top: 0; }
-.historia-texto blockquote { margin: 22px 0; padding: 18px 24px; background: var(--mata); color: var(--palha); border-radius: 16px; font: 24px/1.3 var(--titulo); }
+.historia-texto blockquote { margin: 22px 0; padding: 18px 24px; background: var(--jenipapo); color: var(--palha); border-radius: 16px; font: 24px/1.3 var(--titulo); }
 .quem-sou { max-width: 820px; font-size: 17px; line-height: 1.6; }
 .links-autor a, .contato-kaue a { color: inherit; font-weight: 700; }
 .convite h2 { color: var(--palha); margin-top: 0; }
@@ -164,7 +169,7 @@ body.portal { background: var(--fundo); }
 .termos h2 { font-size: clamp(21px, 2.4vw, 25px); margin: 34px 0 10px; scroll-margin-top: 90px; }
 .termos p, .termos li { font-size: 16.5px; line-height: 1.6; color: #2C3640; }
 .termos li { margin: 6px 0; }
-.termos .resumo { background: #fff; border: 1px solid var(--linha); border-left: 6px solid var(--mata); border-radius: 14px; padding: 6px 24px 12px; margin-top: 10px; }
+.termos .resumo { background: #fff; border: 1px solid var(--linha); border-left: 6px solid var(--urucum); border-radius: 14px; padding: 6px 24px 12px; margin-top: 10px; }
 .termos .resumo h2 { margin-top: 18px; }
 /* página de opinião */
 .opiniao-pagina { max-width: 720px; padding: 24px 0 48px; }
