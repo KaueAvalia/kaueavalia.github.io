@@ -1,13 +1,14 @@
 // Kauê — aulas: colar as partes do Assistente de Aulas, conferir, imprimir o roteiro e as apostilas, apresentar os slides
 import * as db from './db.js';
-import { lerAula, APOIOS } from './formato-aula.js';
-import { partesDoRoteiro, partesDaApostila, slidesHTML, semTituloProf } from './render-aula.js';
+import { lerAula, APOIOS, LIMITE_DIARIO } from './formato-aula.js';
+import { partesDoRoteiro, partesDaApostila, slidesHTML, semTituloProf, TEMAS_SLIDES, TEMA_PADRAO, temaDe } from './render-aula.js';
 import { diagramar } from './diagramar.js';
 import { FONTES_PROVA } from './render-prova.js';
 import { professorPadrao } from './provas-dados.js';
 import { backupDaAula } from './backup.js';
-import { $, $$, esc, uid, baixar, nomeArquivo, medirImagem, prepararImagem, aviso } from './util.js';
+import { $, $$, esc, uid, baixar, nomeArquivo, medirImagem, prepararImagem, aviso, AVISO_APOIO, AVISO_IMPRIMIR } from './util.js';
 import { carimbo, descreverCarimbo, sufixoArquivo } from './aparelho.js';
+import { garantirNomeAparelho } from './nome-aparelho.js';
 
 const tela = () => document.getElementById('tela');
 let urls = [];
@@ -46,11 +47,11 @@ export async function telaAulas() {
       <p class="meta">${[a.disciplina, a.turma].filter(Boolean).map(esc).join(' · ')}${a.slides ? ` · ${plural(a.slides, 'slide', 'slides')}` : ''}</p>
       <p class="meta pequeno">Alterada em ${esc(descreverCarimbo(a.alterada || a.atualizadaEm))}</p></div></a>`;
   tela().innerHTML = `
-    <section class="cabeca"><h1>Suas aulas</h1><a class="botao principal grande" href="#/aula/nova">+ Colar uma aula</a></section>
+    <section class="cabeca"><h1>Suas aulas</h1><a class="botao principal grande" href="#/aula/nova">+ Nova aula</a></section>
     ${aulas.length ? `<div class="lista">${aulas.map(item).join('')}</div>` : `<div class="cartao vazio"><img src="../img/apple-touch-icon.png" alt="" width="64" height="64">
-      <h2>Nenhuma aula ainda</h2><p>Planeje a aula com o <a href="${ASSISTENTE}">Assistente de Aulas Kauê</a> no Claude, no ChatGPT ou no Gemini. Na etapa 6, escolha montar no Kauê. Depois, copie os blocos de código das respostas e cole aqui.</p>
-      <p class="ajuda">O Kauê monta o roteiro do professor, a apostila da turma, as versões adaptadas e os slides, de graça e sem internet.</p>
-      <a class="botao principal" href="#/aula/nova">Colar a primeira aula</a></div>`}`;
+      <h2>Nenhuma aula ainda</h2><p>Planeje a aula com o <a href="${ASSISTENTE}">Assistente de Aulas Kauê</a> no Claude, no ChatGPT ou no Gemini e cole as respostas aqui, ou escreva a aula no formulário, sem IA.</p>
+      <p class="ajuda">O Kauê monta o roteiro do professor, a apostila da turma, as versões adaptadas, os slides e o resumo para o diário, de graça e sem internet.</p>
+      <a class="botao principal" href="#/aula/nova">Montar a primeira aula</a></div>`}`;
 }
 
 // ---------- colar / editar o texto ----------
@@ -59,13 +60,13 @@ export async function telaAulaTexto(id) {
   const existente = id ? await db.pegar('aulas', id) : null;
   const acrescentar = /[?&]acrescentar/.test(location.hash);
   tela().innerHTML = `
-    <section class="cabeca"><h1>${existente ? (acrescentar ? 'Acrescentar uma parte' : 'Editar o texto da aula') : 'Colar uma aula'}</h1></section>
+    <section class="cabeca"><div>${existente ? '' : '<p class="sobre"><a href="#/aula/nova">‹ Nova aula</a></p>'}<h1>${existente ? (acrescentar ? 'Acrescentar uma parte' : 'Editar o texto da aula') : 'Colar uma aula'}</h1></div></section>
     <div class="cartao">
       <label for="texto" class="rotulo">Cole aqui as respostas da IA</label>
       <p class="ajuda">Pode colar todas as partes de uma vez ou uma embaixo da outra, conforme chegarem. O Kauê lê só os blocos de código. Se a IA refizer uma parte, cole a nova no fim: vale a última.</p>
       <textarea id="texto" class="texto-prova" spellcheck="false" placeholder="# AULA&#10;titulo: Expressionismo no Brasil&#10;...">${esc(existente ? existente.texto : '')}</textarea>
       <div class="acoes"><button class="botao principal" id="ler">Ler a aula</button>
-        <a class="botao" href="${existente ? `#/aula/${id}` : '#/aulas'}">Cancelar</a></div>
+        <a class="botao" href="${existente ? `#/aula/${id}` : '#/aula/nova'}">Cancelar</a></div>
     </div>
     <div id="resultado"></div>`;
   const ta = $('#texto');
@@ -102,6 +103,12 @@ function resumoDaAula(res) {
   return linhas;
 }
 
+const PEDIDO_FORMATO = 'Reescreva esta parte no Formato Kauê – Aula, exatamente como no modelo do arquivo: tudo num único bloco de código; a primeira linha é só "# AULA" (na Parte 1), "## APOSTILA", "## ADAPTADA: nome da versão" ou "## SLIDES"; uma informação por linha, como campo: valor; sem negrito, sem tabelas e sem títulos com ####. Na apostila, escreva as atividades com "tipo:" e a resposta junto, como no modelo.';
+// muitas linhas que o Kauê não reconhece: a IA provavelmente escreveu o texto comum
+const foraDoFormato = res => res.erros.some(e => /Não encontrei a aula|Falta a Parte 1/.test(e.msg))
+  || res.avisos.filter(e => /não reconhecida|fora de uma parte|fora do lugar|desconhecida/.test(e.msg)).length >= 4
+  || res.erros.length >= 4;
+
 function mostrarLeitura(ta, existente) {
   const res = lerAula(ta.value);
   const ok = !res.erros.length;
@@ -114,25 +121,41 @@ function mostrarLeitura(ta, existente) {
       ${res.erros.length ? `<h3>Erros (${res.erros.length})</h3><ul class="msgs">${res.erros.map(e => itemMsg(e, 'erro')).join('')}</ul>` : ''}
       ${res.avisos.length ? `<h3>Avisos (${res.avisos.length})</h3><ul class="msgs">${res.avisos.map(e => itemMsg(e, 'avisoi')).join('')}</ul>` : ''}
       ${!ok ? '<p class="ajuda">Corrija no texto acima (toque em "linha" para ir até o ponto) e leia de novo. Se preferir, peça à IA para refazer a parte e cole a resposta nova no fim.</p>' : ''}
+      ${foraDoFormato(res) ? `<div class="fora-formato"><h3>A IA saiu do Formato Kauê?</h3>
+        <p>O Kauê lê a aula quando ela vem no Formato Kauê – Aula. Se a IA escreveu o texto comum, para o Word, copie a mensagem abaixo, mande na conversa com a IA e cole aqui a resposta nova.</p>
+        <textarea class="msg-ia" id="msgIA" readonly rows="4">${esc(PEDIDO_FORMATO)}</textarea>
+        <button class="botao" id="copiarMsg" type="button">Copiar a mensagem</button></div>` : ''}
       ${ok ? `<div class="acoes"><button class="botao principal" id="salvar">${existente ? 'Salvar as alterações' : 'Continuar'}</button></div>` : ''}
     </div>`;
   $$('#resultado .linha').forEach(b => b.addEventListener('click', () => irParaLinha(ta, Number(b.dataset.linha))));
+  const bc = $('#copiarMsg');
+  if (bc) bc.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(PEDIDO_FORMATO); aviso('Mensagem copiada. Cole na conversa com a IA.'); }
+    catch { $('#msgIA').select(); aviso('Selecionei a mensagem: copie e cole na conversa com a IA.'); }
+  });
   const bt = $('#salvar');
   if (bt) bt.addEventListener('click', async () => {
     bt.disabled = true;
-    const aula = existente ? { ...existente } : { id: uid() };
-    if (!existente) {
-      const escolas = await db.todos('escolas');
-      const nome = (a.escola || '').toLowerCase().trim();
-      const achou = escolas.find(e => nome && e.nome.toLowerCase().trim() === nome) || (escolas.length === 1 ? escolas[0] : null);
-      aula.escolaId = achou ? achou.id : null;
-    }
-    Object.assign(aula, { texto: ta.value, titulo: a.titulo || '', disciplina: a.disciplina || '', turma: a.turma || '', duracao: a.duracaoMin || null, slides: res.slides.length });
-    await salvar(aula);
-    await db.pedirArmazenamentoPersistente();
-    aviso(existente ? 'Aula atualizada.' : 'Aula guardada neste aparelho.');
-    location.hash = `#/aula/${aula.id}`;
+    const idAula = await guardarAula(ta.value, res, existente);
+    location.hash = `#/aula/${idAula}`;
   });
+}
+
+// guarda a aula a partir do texto já lido (colado ou escrito pelo formulário)
+export async function guardarAula(texto, res, existente, opcoes = {}) {
+  const a = res.aula || {};
+  const aula = existente ? { ...existente } : { id: opcoes.id || uid() };
+  if (!existente) {
+    const escolas = await db.todos('escolas');
+    const nome = (a.escola || '').toLowerCase().trim();
+    const achou = escolas.find(e => nome && e.nome.toLowerCase().trim() === nome) || (escolas.length === 1 ? escolas[0] : null);
+    aula.escolaId = achou ? achou.id : null;
+  }
+  Object.assign(aula, { texto, titulo: a.titulo || '', disciplina: a.disciplina || '', turma: a.turma || '', duracao: a.duracaoMin || null, slides: res.slides.length });
+  await salvar(aula);
+  await db.pedirArmazenamentoPersistente();
+  aviso(existente ? 'Aula atualizada.' : 'Aula guardada neste aparelho.');
+  return aula.id;
 }
 
 // ---------- uma aula ----------
@@ -155,6 +178,7 @@ function conferencia(res, arquivos) {
   if (res.imagens.length && !faltamImg.length) ok.push('Todas as imagens estão anexadas.');
   if (faltamImg.length) atencao.push(`${plural(faltamImg.length, 'imagem ainda não foi anexada', 'imagens ainda não foram anexadas')}. Sem ela, sai um quadro com a descrição.`);
   res.resumo.faltam.forEach(f => atencao.push(`Ainda não veio: ${f}. Quando a IA entregar, toque em "Acrescentar uma parte".`));
+  if (res.aula && !res.diario.length) atencao.push('Ainda não há o resumo para o diário. Escreva em "Editar no formulário".');
   res.avisos.forEach(x => atencao.push(x.msg));
   return { ok, atencao };
 }
@@ -208,12 +232,24 @@ export async function telaAula(id) {
     </div>
 
     <div class="cartao"><h2>4. Slides</h2>
-      ${res.slides.length ? `<p>${plural(res.slides.length, 'slide', 'slides')}: o primeiro é a abertura e o último, o encerramento.</p>
+      ${res.slides.length ? `<p>${plural(res.slides.length, 'slide', 'slides')}: o primeiro é a abertura e o último, o encerramento. Cores: <b>${esc(temaDe(aula.temaSlides).nome)}</b> (dá para trocar em Ver e apresentar).</p>
       <div class="acoes"><a class="botao principal" href="#/aula/${id}/slides">Ver e apresentar</a><button class="botao" id="pptx">Baixar em PowerPoint</button></div>
       <p class="ajuda">No PowerPoint ou no Google Apresentações, você pode mudar o visual. As notas de cada slide vão junto.</p>`
       : '<p class="ajuda">Esta aula ainda não tem slides. Quando a IA entregar a parte dos slides, toque em "Acrescentar uma parte".</p>'}</div>
 
+    <div class="cartao" id="diario"><h2>5. Resumo para o diário</h2>
+      ${res.diario.length ? `${res.diario.map((d, i) => `<div class="diario-item">
+        ${res.diario.length > 1 ? `<h3>Horário ${d.n}</h3>` : ''}
+        <p class="diario-texto">${esc(d.texto)}</p>
+        <p class="meta pequeno ${d.texto.length > LIMITE_DIARIO ? 'alerta' : ''}">${d.texto.length} de ${LIMITE_DIARIO} caracteres</p>
+        <div class="acoes"><button class="botao principal" data-copiar="${i}">Copiar para o diário</button>
+          ${d.atividade ? `<button class="botao pequeno sutil" data-copiar-parte="conteudo" data-i="${i}">Só o conteúdo</button><button class="botao pequeno sutil" data-copiar-parte="atividade" data-i="${i}">Só a atividade</button>` : ''}</div></div>`).join('')}
+        <p class="ajuda">Depois da aula, confira: se algo mudou, ajuste em <a href="#/aula/${id}/formulario">Editar no formulário</a>. Não escreva nomes de alunos no resumo.</p>`
+      : `<p class="ajuda">Esta aula ainda não tem o resumo para o diário: o conteúdo trabalhado e, se quiser, a atividade, em até ${LIMITE_DIARIO} caracteres, prontos para copiar e colar no diário online.</p>
+        <div class="acoes"><a class="botao" href="#/aula/${id}/formulario?diario">Escrever o resumo</a></div>`}</div>
+
     <div class="cartao"><h2>Mais</h2><div class="acoes">
+      <a class="botao" href="#/aula/${id}/formulario">Editar no formulário</a>
       <a class="botao" href="#/aula/${id}/texto?acrescentar">Acrescentar uma parte</a>
       <a class="botao" href="#/aula/${id}/texto">Editar o texto</a>
       <button class="botao" id="exportar">Enviar para outro aparelho</button>
@@ -230,12 +266,22 @@ export async function telaAula(id) {
   }));
   $$('[data-tirar]').forEach(b => b.addEventListener('click', async () => { await db.apagar('arquivos', `${aula.id}::${b.dataset.tirar}`); await salvar(aula); telaAula(id); }));
   const bp = $('#pptx'); if (bp) bp.addEventListener('click', () => baixarPptx(id, bp));
+  const copiar = async (texto, ok) => {
+    try { await navigator.clipboard.writeText(texto); aviso(ok); }
+    catch { aviso('Não consegui copiar sozinho. Selecione o texto do resumo e copie.', 'erro'); }
+  };
+  $$('[data-copiar]').forEach(b => b.addEventListener('click', () => copiar(res.diario[Number(b.dataset.copiar)].texto, 'Resumo copiado. Cole no diário online.')));
+  $$('[data-copiar-parte]').forEach(b => b.addEventListener('click', () => {
+    const d = res.diario[Number(b.dataset.i)];
+    copiar(b.dataset.copiarParte === 'conteudo' ? d.conteudo : d.atividade, b.dataset.copiarParte === 'conteudo' ? 'Conteúdo copiado.' : 'Atividade copiada.');
+  }));
   $('#exportar').addEventListener('click', async () => {
+    await garantirNomeAparelho();
     baixar(`kaue-aula-${nomeArquivo(aula.titulo)}-${await sufixoArquivo()}.json`, new Blob([JSON.stringify(await backupDaAula(aula.id))], { type: 'application/json' }));
   });
   $('#excluir').addEventListener('click', async () => {
     if (!confirm(`Excluir a aula "${aula.titulo}"? As imagens dela também saem deste aparelho. Não dá para desfazer.`)) return;
-    await db.apagarArquivosDe(aula.id); await db.apagar('aulas', aula.id);
+    await db.apagarArquivosDe(aula.id); await db.apagar('aulas', aula.id); await db.apagar('config', `rascunho:aula:${aula.id}`);
     aviso('Aula excluída.'); location.hash = '#/aulas';
   });
 }
@@ -246,7 +292,7 @@ async function baixarPptx(id, botao) {
   try {
     const { slidesPptx } = await import('./slides-pptx.js');
     const { aula, res, escola } = await carregarAula(id);
-    const blob = await slidesPptx(res, await arquivosDaAula(aula, escola));
+    const blob = await slidesPptx(res, await arquivosDaAula(aula, escola), aula.temaSlides || TEMA_PADRAO);
     baixar(`slides-${nomeArquivo(aula.titulo)}.pptx`, blob);
   } catch (e) { console.error(e); aviso('Não consegui gerar o PowerPoint: ' + e.message, 'erro'); }
   finally { botao.disabled = false; botao.textContent = antes; }
@@ -271,6 +317,7 @@ export async function telaImprimirAula(id, qual) {
       <button class="botao principal" id="imprimir" disabled>Imprimir ou salvar PDF</button>
     </div>
     <p class="dica-impressao nao-imprimir" id="encaixe">Montando as folhas…</p>
+    <p class="dica-impressao nao-imprimir apoio-impressao">${esc(AVISO_IMPRIMIR)}</p>
     <div class="folhas" id="folhas" style="--fonte-prova:${FONTES_PROVA.atkinson.css}"></div>`;
   const v = qual === 'roteiro' ? partesDoRoteiro(res)
     : partesDaApostila(ap, res, { escola, urls: mapa, info: { professor: res.aula.professor || await professorPadrao(escola) } });
@@ -302,17 +349,31 @@ export async function telaSlides(id) {
       <div class="barra-titulo"><b>${esc(aula.titulo || 'Aula')}</b> · ${plural(res.slides.length, 'slide', 'slides')}</div>
       <div class="acoes-barra"><button class="botao principal" id="apresentar">Apresentar</button><button class="botao" id="pdf">Salvar em PDF</button><button class="botao" id="pptx">PowerPoint</button></div>
     </div>
-    <p class="dica-impressao nao-imprimir">Em <b>Apresentar</b>, passe os slides com as setas, a barra de espaço ou um toque nas laterais da tela; Esc sai. Toque num slide para começar por ele.
-      <label class="chave inline"><input type="checkbox" id="verNotas"><span>Mostrar as notas do professor</span></label></p>
-    <div class="slides-deck" id="deck">${slidesHTML(res, mapa)}</div>`;
-  // notas embaixo de cada slide, só na tela
-  $$('#deck .slide').forEach(el => {
-    const s = res.slides[Number(el.dataset.n) - 1];
-    if (s.notas) el.insertAdjacentHTML('afterend', `<div class="sl-notas nao-imprimir" hidden><b>Notas · slide ${s.n}</b> ${esc(s.notas)}</div>`);
-  });
+    <div class="dica-impressao nao-imprimir">
+      <fieldset class="temas"><legend>Cores dos slides</legend>
+        ${Object.entries(TEMAS_SLIDES).map(([k, t]) => `<label class="tema-op"><input type="radio" name="tema" value="${k}" ${k === (aula.temaSlides || TEMA_PADRAO) ? 'checked' : ''}>
+          <span class="amostra" aria-hidden="true"><i style="background:${t.abertura.fundo}"></i><i style="background:${t.conteudo.fundo}"></i><i style="background:${t.conteudo.destaque}"></i><i style="background:${t.encerramento.fundo}"></i></span>${esc(t.nome)}</label>`).join('')}
+      </fieldset>
+      <p class="apoio-impressao">${esc(AVISO_APOIO)}</p>
+      <p>Em <b>Apresentar</b>, passe os slides com as setas, a barra de espaço ou um toque nas laterais da tela; Esc sai. Toque num slide para começar por ele.
+      <label class="chave inline"><input type="checkbox" id="verNotas"><span>Mostrar as notas do professor</span></label></p></div>
+    <div class="slides-deck" id="deck"></div>`;
+  const montarDeck = () => {
+    $('#deck').innerHTML = slidesHTML(res, mapa, aula.temaSlides || TEMA_PADRAO);
+    // notas embaixo de cada slide, só na tela
+    $$('#deck .slide').forEach((el, k) => {
+      const s = res.slides[Number(el.dataset.n) - 1];
+      if (s.notas) el.insertAdjacentHTML('afterend', `<div class="sl-notas nao-imprimir" ${$('#verNotas').checked ? '' : 'hidden'}><b>Notas · slide ${s.n}</b> ${esc(s.notas)}</div>`);
+      el.addEventListener('click', () => apresentar(k));
+    });
+  };
+  montarDeck();
+  $$('input[name=tema]').forEach(r => r.addEventListener('change', async () => {
+    aula.temaSlides = r.value; await salvar(aula); montarDeck();
+    aviso(`Cores: ${temaDe(r.value).nome}. Vale para a apresentação, o PDF e o PowerPoint.`);
+  }));
   $('#verNotas').addEventListener('change', e => $$('.sl-notas').forEach(n => { n.hidden = !e.target.checked; }));
   $('#apresentar').addEventListener('click', () => apresentar(0));
-  $$('#deck .slide').forEach((el, k) => el.addEventListener('click', () => apresentar(k)));
   $('#pdf').addEventListener('click', () => window.print());
   $('#pptx').addEventListener('click', () => baixarPptx(id, $('#pptx')));
   document.title = `${aula.titulo || 'Aula'} – Slides`;

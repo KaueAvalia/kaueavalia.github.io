@@ -1,6 +1,6 @@
 // Kauê — turmas, planilha de notas por período, avaliações e correção pelo código
 import * as db from './db.js';
-import { $, $$, esc, uid, num, dataCurta, NOMES_TIPO, baixar, nomeArquivo, aviso } from './util.js';
+import { $, $$, esc, uid, num, dataCurta, NOMES_TIPO, baixar, nomeArquivo, aviso, AVISO_NOTAS } from './util.js';
 import { PERIODOS_MODELO, ARREDONDAMENTOS, arredondar, nota2, avaliacoesDoPeriodo, notaDe, faltou, totalPeriodo,
   maximoPeriodo, resultadoAno, alunosEmOrdem, lerListaDeAlunos, lerNumero } from './notas.js';
 import { marcacaoVazia, pontuar, totalDaCorrecao, notaNaColuna, preencherMultiplas } from './correcao.js';
@@ -9,6 +9,7 @@ import { carregarProva, montarTudo, assinatura } from './provas-dados.js';
 import { textoHTML } from './render-prova.js';
 import { backupDaTurma } from './backup.js';
 import { montarXlsx } from './xlsx.js';
+import { garantirNomeAparelho } from './nome-aparelho.js';
 import { aparelho, carimbo, descreverCarimbo, dataHora, sufixoArquivo } from './aparelho.js';
 
 const tela = () => document.getElementById('tela');
@@ -47,6 +48,36 @@ export async function telaTurmas() {
       <p class="meta pequeno">${t.alunos.filter(a => !a.inativo).length} alunos · ${t.avaliacoes.length} avaliações${t.alterada ? ` · alterada em ${esc(descreverCarimbo(t.alterada))}` : ''}</p></div></a>`).join('')}</div>`
     : `<div class="cartao vazio"><h2>Nenhuma turma ainda</h2><p>Cadastre a turma com a lista de alunos. Cada avaliação vira uma coluna da planilha, separada por trimestre ou bimestre, e a correção pelo código lança a nota sozinha.</p>
       <a class="botao principal" href="#/turma/nova">Cadastrar a primeira turma</a></div>`}`;
+}
+
+// ---------- corrigir: todas as provas do Kauê, de todas as turmas ----------
+export async function telaCorrigirEscolha() {
+  const turmas = (await db.todos('turmas')).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const itens = [];
+  for (const bruta of turmas) {
+    const t = await pegarTurma(bruta.id);
+    const alunos = alunosEmOrdem(t);
+    for (const av of t.avaliacoes.filter(a => a.tipo === 'kaue')) {
+      const feitas = alunos.filter(a => notaDe(t, av.id, a.id) != null || faltou(t, av.id, a.id)).length;
+      const periodo = (t.periodos || []).find(p => p.id === av.periodoId);
+      itens.push({ t, av, feitas, total: alunos.length, periodo: periodo ? periodo.nome : '' });
+    }
+  }
+  const pendentes = itens.filter(i => i.feitas < i.total), prontas = itens.filter(i => i.total && i.feitas >= i.total);
+  const linha = i => `<a class="cartao prova-item" href="#/turma/${i.t.id}/corrigir/${i.av.id}">
+      <div class="prova-num">${i.feitas}/${i.total}</div>
+      <div><h3>${esc(i.av.nome)}</h3><p class="meta">${[i.t.nome, i.periodo].filter(Boolean).map(esc).join(' · ')}</p>
+      <div class="progresso fino" aria-hidden="true"><span style="width:${i.total ? i.feitas / i.total * 100 : 0}%"></span></div></div></a>`;
+  tela().innerHTML = `<section class="cabeca"><div><h1>Corrigir provas</h1><p class="meta">Escolha a prova. Depois, é só digitar o código impresso na folha do aluno.</p></div></section>
+    ${pendentes.length ? `<h2 class="titulo-secao">Para corrigir</h2><div class="lista">${pendentes.map(linha).join('')}</div>` : ''}
+    ${prontas.length ? `<h2 class="titulo-secao">Já corrigidas</h2><div class="lista">${prontas.map(linha).join('')}</div>` : ''}
+    ${!itens.length ? `<div class="cartao vazio"><h2>Nenhuma prova para corrigir</h2>
+      <p>A correção pelo código fica dentro da turma. Para começar:</p>
+      <ol class="passos-simples"><li>${turmas.length ? 'Abra a turma' : '<a href="#/turma/nova">Cadastre a turma</a> com a lista de alunos'}.</li>
+      <li>Na planilha, toque em <b>+ Avaliação</b> e escolha <b>Prova do Kauê</b>.</li>
+      <li>Volte aqui, ou toque em <b>Corrigir</b> no topo da coluna.</li></ol>
+      <a class="botao principal" href="${turmas.length ? '#/turmas' : '#/turma/nova'}">${turmas.length ? 'Ir para as turmas' : 'Cadastrar a primeira turma'}</a></div>` : ''}
+    <p class="ajuda">Provas corrigidas à mão, fora do Kauê, entram direto na planilha da turma, numa coluna de nota lançada à mão.</p>`;
 }
 
 // ---------- criar ou editar a turma ----------
@@ -92,7 +123,7 @@ export async function telaTurmaForm(id) {
   });
   const exc = $('#excluir');
   if (exc) exc.addEventListener('click', async () => {
-    if (!confirm(`Excluir a turma ${t.nome}, com todas as notas e correções? Não dá para desfazer. Se quiser guardar, baixe antes o Excel ou o backup.`)) return;
+    if (!confirm(`Excluir a turma ${t.nome}, com todas as notas e correções? Não dá para desfazer. Se quiser guardar, baixe antes o Excel ou uma cópia de segurança.`)) return;
     for (const c of await db.correcoesDaTurma(t.id)) await db.apagar('correcoes', c.id);
     await db.apagar('turmas', t.id); aviso('Turma excluída.'); location.hash = '#/turmas';
   });
@@ -102,7 +133,17 @@ export async function telaTurmaForm(id) {
 export async function telaAlunos(id) {
   const t = await pegarTurma(id);
   if (!t) { location.hash = '#/turmas'; return; }
-  const antes = new Map(t.alunos.map(a => [a.id, JSON.stringify([a.numero ?? null, a.nome, a.matricula || '', !!a.inativo])]));
+  const chaveAluno = a => JSON.stringify([a.numero ?? null, a.nome, a.matricula || '', !!a.inativo]);
+  const antes = new Map(t.alunos.map(a => [a.id, chaveAluno(a)]));
+  // grava na hora: quem cola a lista não precisa lembrar de tocar em Salvar
+  const gravar = async () => {
+    t.alunos = t.alunos.filter(a => a.nome.trim());
+    const cb = await carimbo();
+    for (const a of t.alunos) if (antes.get(a.id) !== chaveAluno(a)) a.alterado = cb.em;
+    for (const idAntigo of antes.keys()) if (!t.alunos.some(a => a.id === idAntigo)) t.removidos[idAntigo] = cb.em;
+    await salvarTurma(t, cb);
+    antes.clear(); t.alunos.forEach(a => antes.set(a.id, chaveAluno(a)));
+  };
   const linhas = () => alunosEmOrdem(t, { incluirInativos: true }).map(a => `<tr data-id="${a.id}" class="${a.inativo ? 'inativo' : ''}">
     <td><input class="campo-form mini-campo" inputmode="numeric" data-k="numero" value="${a.numero ?? ''}" aria-label="Número de chamada"></td>
     <td><input class="campo-form" data-k="nome" value="${esc(a.nome)}" aria-label="Nome"></td>
@@ -117,16 +158,17 @@ export async function telaAlunos(id) {
         <div class="acoes"><button class="botao principal" id="adicionarLista">Adicionar os alunos</button></div></div>
       <div class="cartao"><h2>${t.alunos.length} aluno${t.alunos.length === 1 ? '' : 's'}</h2>
         ${t.alunos.length ? `<div class="rolagem"><table class="tabela-alunos"><thead><tr><th>Nº</th><th>Nome</th><th>Matrícula</th><th>Saiu</th><th></th></tr></thead><tbody>${linhas()}</tbody></table></div>` : '<p class="ajuda">Nenhum aluno ainda.</p>'}
-        <div class="acoes"><button class="botao" id="umAluno">+ Um aluno</button><button class="botao principal" id="salvar">Salvar</button></div>
-        <p class="ajuda">"Saiu" tira o aluno da planilha sem apagar as notas dele.</p></div>`;
-    $('#adicionarLista').addEventListener('click', () => {
+        <div class="acoes"><button class="botao" id="umAluno">+ Um aluno</button><button class="botao principal" id="salvar">Salvar e ir para a planilha</button></div>
+        <p class="ajuda">A lista colada já fica salva. Mexeu na tabela (nome, número, "Saiu")? Toque em Salvar. "Saiu" tira o aluno da planilha sem apagar as notas dele.</p></div>`;
+    $('#adicionarLista').addEventListener('click', async () => {
       ler();
       const novos = lerListaDeAlunos($('#lista').value);
       if (!novos.length) { aviso('Cole ao menos um nome.', 'erro'); return; }
       const nomes = new Set(t.alunos.map(a => a.nome.toLowerCase()));
       let n = 0;
       novos.forEach(a => { if (!nomes.has(a.nome.toLowerCase())) { t.alunos.push({ id: uid(), ...a }); n++; } });
-      aviso(`${n} aluno${n === 1 ? '' : 's'} adicionado${n === 1 ? '' : 's'}${n < novos.length ? ` (${novos.length - n} já estavam na lista)` : ''}. Toque em Salvar.`);
+      await gravar();
+      aviso(`${n} aluno${n === 1 ? '' : 's'} adicionado${n === 1 ? '' : 's'} e salvo${n === 1 ? '' : 's'}${n < novos.length ? ` (${novos.length - n} já estava${novos.length - n === 1 ? '' : 'm'} na lista)` : ''}.`);
       desenhar();
     });
     $('#umAluno').addEventListener('click', () => { ler(); t.alunos.push({ id: uid(), numero: null, nome: '', matricula: '' }); desenhar();
@@ -139,12 +181,7 @@ export async function telaAlunos(id) {
       t.alunos = t.alunos.filter(x => x.id !== a.id); desenhar();
     }));
     $('#salvar').addEventListener('click', async () => {
-      ler();
-      t.alunos = t.alunos.filter(a => a.nome.trim());
-      const cb = await carimbo();
-      for (const a of t.alunos) if (antes.get(a.id) !== JSON.stringify([a.numero ?? null, a.nome, a.matricula || '', !!a.inativo])) a.alterado = cb.em;
-      for (const idAntigo of antes.keys()) if (!t.alunos.some(a => a.id === idAntigo)) t.removidos[idAntigo] = cb.em;
-      await salvarTurma(t, cb); aviso('Alunos salvos.'); location.hash = `#/turma/${t.id}`;
+      ler(); await gravar(); aviso('Alunos salvos.'); location.hash = `#/turma/${t.id}`;
     });
   };
   const ler = () => $$('.tabela-alunos tbody tr').forEach(tr => {
@@ -214,7 +251,8 @@ export async function telaTurma(id) {
       <button class="botao" id="enviar">Enviar para outro aparelho</button>
       <a class="botao sutil" href="#/turma/${t.id}/editar">Editar a turma</a>
     </div>
-    <p class="ajuda">Nas colunas à mão, digite a nota e passe para a próxima; "F" marca falta. Nas provas do Kauê, toque na nota para corrigir.</p>`;
+    <p class="ajuda">Nas colunas à mão, digite a nota e passe para a próxima; "F" marca falta. Nas provas do Kauê, toque na nota para corrigir.</p>
+    <p class="ajuda aviso-apoio">${esc(AVISO_NOTAS)}</p>`;
 
   $$('.nota-input').forEach(inp => {
     inp.addEventListener('change', async () => {
@@ -242,9 +280,10 @@ export async function telaTurma(id) {
   $('#excel').addEventListener('click', () => exportarExcel(t, escola));
   $('#imagem').addEventListener('click', () => exportarImagem(t, escola, aba));
   $('#enviar').addEventListener('click', async () => {
+    await garantirNomeAparelho();
     const dados = await backupDaTurma(t.id);
     baixar(`kaue-turma-${nomeArquivo(t.nome)}-${await sufixoArquivo()}.json`, new Blob([JSON.stringify(dados)], { type: 'application/json' }));
-    aviso('Arquivo da turma baixado. No outro aparelho, abra o Kauê em Backup e escolha o arquivo.');
+    aviso('Arquivo da turma baixado. No outro aparelho, abra o Kauê em Mais › Cópias de segurança › Abrir uma cópia.');
   });
 }
 
@@ -333,7 +372,7 @@ export async function telaCorrigirLista(turmaId, avId) {
       ${primeiro && dados ? `<a class="botao principal grande" href="#/turma/${t.id}/corrigir/${av.id}/${primeiro.id}">Começar${feitas ? ' do próximo' : ''}</a>` : ''}</section>
     <div class="progresso" role="progressbar" aria-valuenow="${feitas}" aria-valuemax="${alunos.length}"><span style="width:${alunos.length ? feitas / alunos.length * 100 : 0}%"></span></div>
     <p class="meta">${feitas} de ${alunos.length} corrigidas</p>
-    ${!dados ? '<div class="cartao com-erros">Abra o Kauê no aparelho onde a prova foi montada e use "Enviar para outro aparelho" na prova ou na turma; depois, aqui, em Backup, escolha o arquivo.</div>' : ''}
+    ${!dados ? '<div class="cartao com-erros">Abra o Kauê no aparelho onde a prova foi montada e use "Enviar para outro aparelho" na prova ou na turma; depois, aqui, em Mais › Cópias de segurança, toque em Abrir uma cópia.</div>' : ''}
     <div class="lista-corrigir">${alunos.map(a => {
       const n = notaDe(t, av.id, a.id), f = faltou(t, av.id, a.id);
       const m = (n != null || f) ? quemLancou(t, av.id, a.id) : null;
@@ -603,6 +642,7 @@ export async function telaImprimirTurma(id) {
   tela().innerHTML = `<div class="barra-impressao nao-imprimir"><a class="botao" href="#/turma/${t.id}">‹ Voltar</a>
       <div class="barra-titulo"><b>${esc(t.nome)}</b> · notas</div><button class="botao principal" id="imprimir">Imprimir ou salvar PDF</button></div>
     <p class="dica-impressao nao-imprimir">Cada período sai numa página, e o resumo do ano na última. Na janela de impressão, escolha <b>Salvar como PDF</b>.</p>
+    <p class="dica-impressao nao-imprimir apoio-impressao">${esc(AVISO_NOTAS)}</p>
     <div class="folhas">${t.periodos.map(p => tabelaHTML(p.nome, tabelaDoPeriodo(t, p.id))).join('')}${tabelaHTML('Resumo do ano', tabelaResumo(t))}</div>`;
   $('#imprimir').addEventListener('click', () => window.print());
 }

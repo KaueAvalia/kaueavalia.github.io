@@ -73,14 +73,24 @@ export async function prepararImagem(arquivo, maxLado = 2000) {
   return new Promise(ok => c.toBlob(b => ok(b || arquivo), tipo, 0.9));
 }
 
+// um aviso por vez: o novo substitui o anterior. Erros ficam mais tempo na tela.
+let tempoAviso = [];
 export function aviso(msg, tipo = 'ok') {
   let caixa = document.getElementById('avisos');
-  if (!caixa) { caixa = document.createElement('div'); caixa.id = 'avisos'; document.body.appendChild(caixa); }
+  if (!caixa) { caixa = document.createElement('div'); caixa.id = 'avisos'; caixa.setAttribute('aria-live', 'polite'); document.body.appendChild(caixa); }
+  tempoAviso.forEach(clearTimeout);
+  caixa.textContent = '';
   const el = document.createElement('div');
   el.className = `aviso-flutuante ${tipo}`;
-  el.setAttribute('role', 'status');
+  el.setAttribute('role', tipo === 'erro' ? 'alert' : 'status');
   el.textContent = msg;
+  el.addEventListener('click', () => el.remove());
   caixa.appendChild(el);
-  setTimeout(() => el.classList.add('saindo'), 3200);
-  setTimeout(() => el.remove(), 3700);
+  const dura = tipo === 'erro' ? 6000 : 3000;
+  tempoAviso = [setTimeout(() => el.classList.add('saindo'), dura), setTimeout(() => el.remove(), dura + 450)];
 }
+
+// o Kauê é ferramenta de apoio: a responsabilidade pelo conteúdo, pelas notas e pelos registros é de quem usa
+export const AVISO_APOIO = 'O Kauê é uma ferramenta de apoio. O conteúdo, as notas, os registros e os resultados são de responsabilidade de quem usa: revise sempre antes de imprimir, apresentar ou entregar.';
+export const AVISO_IMPRIMIR = 'Revise antes de imprimir: o Kauê monta as folhas, mas o conteúdo e o gabarito são de responsabilidade de quem usa.';
+export const AVISO_NOTAS = 'Confira antes de entregar: o Kauê calcula a partir do que foi lançado, e as notas e os resultados são de responsabilidade de quem usa.';

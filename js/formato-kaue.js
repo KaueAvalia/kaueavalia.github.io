@@ -388,4 +388,17 @@ function finalizarProva(res, erro, aviso) {
   };
 }
 
+// Uma linha de continuação (2ª linha em diante de um texto) que o leitor tomaria por outra coisa, conforme a seção
+// ('prova', 'bloco' ou 'questao'): um campo dela; numa questão, também alternativa, V ou F, item da coluna ou
+// "--- ADAPTADA"; em qualquer lugar, título ou bloco de código.
+const CHAVES_DA_SECAO = { prova: CHAVES_PROVA, bloco: CHAVES_BLOCO, questao: CHAVES_QUESTAO };
+export function linhaArriscadaProva(linha, secao = 'questao') {
+  const l = String(linha || '').trim();
+  if (!l) return false;
+  if (/^#/.test(l) || /^```/.test(l) || RE.adaptada.test(l)) return true;
+  if (secao === 'questao' && (RE.alternativa.test(l) || RE.vf.test(l) || RE.colunaB.test(l))) return true;
+  const m = l.match(RE.campo);
+  return !!(m && (CHAVES_DA_SECAO[secao] || CHAVES_QUESTAO).has(normChave(m[1])));
+}
+
 export default lerFormatoKaue;

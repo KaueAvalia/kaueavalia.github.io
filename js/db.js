@@ -1,7 +1,7 @@
 // Kauê — banco de dados no próprio aparelho (IndexedDB)
 const NOME = 'kaue';
-const VERSAO = 3;
-export const LOJAS = ['provas', 'escolas', 'arquivos', 'config', 'turmas', 'correcoes', 'aulas'];
+const VERSAO = 4;
+export const LOJAS = ['provas', 'escolas', 'arquivos', 'config', 'turmas', 'correcoes', 'aulas', 'agenda'];
 
 let conexao = null;
 
@@ -26,8 +26,18 @@ function abrir() {
       }
       // versão 3: aulas (roteiro, apostilas e slides)
       if (!db.objectStoreNames.contains('aulas')) db.createObjectStore('aulas', { keyPath: 'id' });
+      // versão 4: agenda (turmas e disciplinas, horários, planejamento, dias sem aula e registros), num só lugar
+      if (!db.objectStoreNames.contains('agenda')) {
+        const g = db.createObjectStore('agenda', { keyPath: 'id' });
+        g.createIndex('tipo', 'tipo');
+      }
     };
-    req.onsuccess = () => { conexao = req.result; ok(conexao); };
+    req.onsuccess = () => {
+      conexao = req.result;
+      // outra aba abriu uma versão mais nova: fecha esta conexão para não travar a atualização
+      conexao.onversionchange = () => { conexao.close(); conexao = null; };
+      ok(conexao);
+    };
     req.onerror = () => falha(req.error);
   });
 }
@@ -47,6 +57,7 @@ export const todos = loja => pedido(loja, 'readonly', s => s.getAll());
 export const guardar = (loja, obj) => pedido(loja, 'readwrite', s => s.put(obj));
 export const apagar = (loja, id) => pedido(loja, 'readwrite', s => s.delete(id));
 export const arquivosDe = dono => pedido('arquivos', 'readonly', s => s.index('dono').getAll(dono));
+export const daAgenda = tipo => pedido('agenda', 'readonly', s => s.index('tipo').getAll(tipo));
 export const correcoesDaTurma = turmaId => pedido('correcoes', 'readonly', s => s.index('turma').getAll(turmaId));
 
 export async function apagarArquivosDe(dono) {

@@ -2,6 +2,8 @@
 import { lerFormatoKaue } from './formato-kaue.js';
 import { gerarVersoes, montarVersao, montarAdaptada, provaPedeAdaptada } from './versoes.js';
 import * as db from './db.js';
+import { carimbo } from './aparelho.js';
+import { uid, aviso } from './util.js';
 
 // ---------- configuração padrão de uma prova ----------
 export const configPadrao = res => ({
@@ -43,3 +45,28 @@ export async function professorPadrao(escola) {
   return (escola && escola.professor) || await db.config('professor', '');
 }
 
+// ---------- guardar ----------
+export async function proximoNumero() {
+  const usados = new Set((await db.todos('provas')).map(p => p.numero));
+  for (let n = 1; n < 1000; n++) if (!usados.has(n)) return n;
+  throw new Error('Este aparelho já tem 999 provas. Apague algumas para criar outras.');
+}
+
+// guarda a prova a partir do texto já lido (colado ou escrito pelo formulário)
+export async function salvarProva(texto, res, existente, opcoes = {}) {
+  const cb = await carimbo(); const agora = cb.em;
+  const p = res.prova;
+  const prova = existente ? { ...existente } : { id: opcoes.id || uid(), numero: await proximoNumero(), criadaEm: agora, criada: cb, config: configPadrao(res) };
+  if (!existente) {
+    const escolas = await db.todos('escolas');
+    const nome = (p.escola || '').toLowerCase();
+    const achou = escolas.find(e => nome && e.nome.toLowerCase() === nome) || (escolas.length === 1 ? escolas[0] : null);
+    prova.escolaId = achou ? achou.id : null;
+  }
+  Object.assign(prova, { texto, atualizadaEm: agora, alterada: cb, titulo: p.titulo || '', disciplina: p.disciplina || '', serie: p.serie || '',
+    turma: p.turma || '', questoes: res.questoes.length });
+  await db.guardar('provas', prova);
+  await db.pedirArmazenamentoPersistente();
+  aviso(existente ? 'Prova atualizada.' : 'Prova guardada neste aparelho.');
+  return prova.id;
+}

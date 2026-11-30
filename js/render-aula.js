@@ -63,9 +63,15 @@ export function partesDoRoteiro(res) {
   }
   const fim = [];
   if (r && r.verificacao) fim.push(`<h3>Verificação da aprendizagem</h3>${texto(r.verificacao)}`);
+  if (r && r.tempoExtra) fim.push(`<h3>Se sobrar ou faltar tempo</h3>${texto(r.tempoExtra)}`);
   if (r && r.tarefa) fim.push(`<h3>Tarefa para casa</h3>${texto(r.tarefa)}`);
   if (r && r.fontes.length) fim.push(`<h3>Fontes</h3>${lista(r.fontes)}`);
   if (fim.length) sec(`<section class="rot-sec">${fim.join('')}</section>`);
+  if (res.diario && res.diario.length) {
+    const varios = res.diario.length > 1;
+    sec(`<section class="rot-sec rot-diario"><h2>Resumo para o diário</h2>${res.diario.map(d => `<p>${varios ? `<b>Horário ${d.n}:</b> ` : ''}${esc(d.texto)}</p>`).join('')}
+      <p class="rot-pei">Depois da aula, confira e ajuste o resumo no Kauê antes de copiar para o diário.</p></section>`);
+  }
 
   for (const ap of res.apostilas.filter(x => x.adaptada)) {
     const partes = [`<p><b>Apoios:</b> ${esc(ap.apoiosTexto || ap.apoios.map(k => APOIOS[k]).join(', ') || '—')}${ap.copias ? ` · <b>Cópias:</b> ${ap.copias}` : ''}</p>`];
@@ -113,8 +119,30 @@ export function partesDaApostila(ap, res, { escola, urls, info }) {
 }
 
 // ---------- slides ----------
-function slideHTML(s, total, res, urls) {
-  const tipo = s.n === 1 ? 'abertura' : s.n === total && total > 2 ? 'encerramento' : 'conteudo';
+// cores dos slides: só a paleta do Kauê. Cada tipo de slide tem fundo, título, texto e destaque (a barrinha e os marcadores)
+const COR = { mata: '#2B6C4E', urucum: '#C4462D', jenipapo: '#16202A', palha: '#F1EAD8', fundo: '#F8F4EA', branco: '#FFFFFF' };
+const tipoCores = (fundo, titulo, texto, destaque) => ({ fundo, titulo, texto, destaque });
+export const TEMAS_SLIDES = {
+  jenipapo: { nome: 'Jenipapo, urucum e palha',
+    abertura: tipoCores(COR.jenipapo, COR.palha, COR.palha, COR.urucum), conteudo: tipoCores(COR.palha, COR.jenipapo, COR.jenipapo, COR.urucum),
+    encerramento: tipoCores(COR.urucum, COR.palha, COR.palha, COR.jenipapo) },
+  mata: { nome: 'Mata e palha',
+    abertura: tipoCores(COR.mata, COR.palha, COR.palha, COR.urucum), conteudo: tipoCores(COR.fundo, COR.mata, COR.jenipapo, COR.urucum),
+    encerramento: tipoCores(COR.jenipapo, COR.palha, COR.palha, COR.urucum) },
+  urucum: { nome: 'Urucum e palha',
+    abertura: tipoCores(COR.urucum, COR.palha, COR.palha, COR.jenipapo), conteudo: tipoCores(COR.palha, COR.urucum, COR.jenipapo, COR.urucum),
+    encerramento: tipoCores(COR.jenipapo, COR.palha, COR.palha, COR.urucum) },
+  claro: { nome: 'Claro, para imprimir',
+    abertura: tipoCores(COR.branco, COR.jenipapo, COR.jenipapo, COR.urucum), conteudo: tipoCores(COR.branco, COR.jenipapo, COR.jenipapo, COR.urucum),
+    encerramento: tipoCores(COR.branco, COR.jenipapo, COR.jenipapo, COR.urucum) },
+};
+export const TEMA_PADRAO = 'jenipapo';
+export const temaDe = chave => TEMAS_SLIDES[chave] || TEMAS_SLIDES[TEMA_PADRAO];
+export const tipoDoSlide = (n, total) => (n === 1 ? 'abertura' : n === total && total > 2 ? 'encerramento' : 'conteudo');
+
+function slideHTML(s, total, res, urls, tema) {
+  const tipo = tipoDoSlide(s.n, total);
+  const c = temaDe(tema)[tipo];
   const img = s.imagens[0];
   const urlImg = img && urls.get(img.arquivo === '[inserir]' || !img.arquivo ? `[inserir]|${img.legenda}` : img.arquivo);
   const figura = img ? (urlImg ? `<figure class="sl-fig"><img src="${urlImg}" alt="${esc(img.legenda)}">${img.legenda ? `<figcaption>${esc(img.legenda)}</figcaption>` : ''}</figure>`
@@ -125,11 +153,11 @@ function slideHTML(s, total, res, urls) {
     : itens.length > 1 ? `<ul>${itens.map(i => `<li>${marcadores(esc(i))}</li>`).join('')}</ul>` : itens.map(i => `<p>${marcadores(esc(i))}</p>`).join('');
   const rodape = tipo === 'abertura' ? [res.aula && res.aula.escola, res.aula && res.aula.professor && semTituloProf(res.aula.professor)].filter(Boolean).map(esc).join(' · ')
     : esc((res.aula && res.aula.titulo) || '');
-  return `<section class="slide ${tipo} ${figura ? 'com-imagem' : ''}" data-n="${s.n}"><div class="sl-miolo">
+  return `<section class="slide ${tipo} ${figura ? 'com-imagem' : ''}" data-n="${s.n}" style="--sf:${c.fundo};--sh:${c.titulo};--st:${c.texto};--sd:${c.destaque}"><div class="sl-miolo">
       <div class="sl-texto">${tipo === 'abertura' ? `<h1>${esc(s.titulo)}</h1>` : `<h2>${esc(s.titulo)}</h2>`}<div class="sl-corpo">${corpo}</div></div>${figura}</div>
     <footer class="sl-rodape"><span>${rodape}</span><span>${s.n}/${total}</span></footer></section>`;
 }
 
-export function slidesHTML(res, urls) {
-  return res.slides.map(s => slideHTML(s, res.slides.length, res, urls)).join('');
+export function slidesHTML(res, urls, tema) {
+  return res.slides.map(s => slideHTML(s, res.slides.length, res, urls, tema)).join('');
 }

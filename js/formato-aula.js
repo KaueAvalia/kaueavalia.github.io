@@ -15,6 +15,8 @@ const RE = {
   adaptada: /^##\s*(?:APOSTILA\s+)?ADAPTADA\b\s*[:–-]?\s*(.*)$/i,
   apostila: /^##\s*APOSTILA\b(?:\s+DA\s+TURMA)?\s*[:–-]?\s*(.*)$/i,
   slides: /^##\s*SLIDES\b.*$/i,
+  diario: /^##\s*(?:RESUMO\s+(?:PARA\s+O\s+|DO\s+)?)?DI[ÁA]RIO\b.*$/i,
+  horario: /^###\s*HOR[ÁA]RIO\b\s*(\d*).*$/i,
   outra2: /^##\s+\S/,
   bloco: /^###\s*BLOCO\b\s*\d*\s*[:–.-]?\s*(.*)$/i,
   secao: /^###\s*SE[ÇC][ÃA]O\b\s*\d*\s*[:–.-]?\s*(.*)$/i,
@@ -24,9 +26,10 @@ const RE = {
   verificacao: /^###\s*VERIFICA[ÇC][ÃA]O\b.*$/i,
   tarefa: /^###\s*TAREFA\b.*$/i,
   fontes: /^###\s*FONTES?\b.*$/i,
+  extra: /^###\s*(TEMPO EXTRA|SE SOBRAR)\b.*$/i,
   outra3: /^###\s+\S/,
   campo: /^([A-Za-zÀ-ÿ_ ()]{2,26}?)\s*:\s?(.*)$/,
-  nivel2: /^##\s*(SE[ÇC][ÃA]O|GLOSS[ÁA]RIO|ATIVIDADE|QUEST[ÃA]O|BLOCO|SLIDE\s*\d|VERIFICA[ÇC][ÃA]O|TAREFA|FONTES?\b)/i,
+  nivel2: /^##\s*(SE[ÇC][ÃA]O|GLOSS[ÁA]RIO|ATIVIDADE|QUEST[ÃA]O|BLOCO|SLIDE\s*\d|VERIFICA[ÇC][ÃA]O|TAREFA|FONTES?\b|HOR[ÁA]RIO\b)/i,
   atividades: /^###\s*ATIVIDADES\s*:?\s*$/i,
   conversa: /^(parte \d+ de \d+|posso seguir|responda ok|a seguir vem a parte|copie o bloco)/i,
   item: /^[-•*]\s+(.*)$/,
@@ -43,14 +46,25 @@ const CAMPOS = {
   bloco: C([['tempo', 'tempo', 'linha'], ['resumo', 'resumo', 'texto'], ['slides', 'slides', 'linha'], ['slide', 'slides', 'linha'], ['fazer', 'fazer', 'lista'],
     ['o_que_fazer', 'fazer', 'lista'], ['fala', 'fala', 'texto'], ['fala_sugerida', 'fala', 'texto'], ['perguntas', 'perguntas', 'lista'],
     ['perguntas_para_a_turma', 'perguntas', 'lista'], ['apoios', 'apoios', 'lista'], ['tempo_extra', 'tempoExtra', 'texto'], ['se_sobrar_ou_faltar_tempo', 'tempoExtra', 'texto'],
-    ['se_faltar_tempo', 'tempoExtra', 'texto'], ['plano_b', 'tempoExtra', 'texto']]),
+    ['se_faltar_tempo', 'tempoExtra', 'texto'], ['se_sobrar_tempo', 'tempoExtra', 'texto'], ['plano_b', 'tempoExtra', 'texto']]),
   verificacao: C([['texto', 'verificacao', 'texto']]),
   tarefa: C([['texto', 'tarefa', 'texto']]),
   apostila: C([['titulo', 'titulo', 'linha'], ['aprender', 'aprender', 'texto'], ['apoios', 'apoios', 'linha'], ['copias', 'copias', 'linha'], ['mudou', 'mudou', 'texto'],
     ['o_que_mudou', 'mudou', 'texto'], ['dicas', 'dicas', 'lista'], ['rotina', 'rotina', 'lista'], ['sairam', 'sairam', 'texto'], ['atividades_que_sairam', 'sairam', 'texto']]),
   secao: C([['texto', 'texto', 'texto'], ['lembrar', 'lembrar', 'texto'], ['para_lembrar', 'lembrar', 'texto'], ['imagem', 'imagens', 'imagem']]),
   slide: C([['titulo', 'titulo', 'linha'], ['texto', 'texto', 'texto'], ['imagem', 'imagens', 'imagem'], ['notas', 'notas', 'texto'], ['notas_do_professor', 'notas', 'texto']]),
+  diario: C([['conteudo', 'conteudo', 'texto'], ['conteudos', 'conteudo', 'texto'], ['conteudo_trabalhado', 'conteudo', 'texto'], ['conteudo_da_aula', 'conteudo', 'texto'],
+    ['atividade', 'atividade', 'texto'], ['atividades', 'atividade', 'texto'], ['atividade_realizada', 'atividade', 'texto'], ['atividades_realizadas', 'atividade', 'texto']]),
 };
+
+// resumo para o diário: até 250 caracteres; o conteúdo é obrigatório e a atividade, opcional
+export const LIMITE_DIARIO = 250;
+const comPonto = s => { const t = (s || '').trim(); return !t || /[.!?…]$/.test(t) ? t : t + '.'; };
+export function textoDoDiario(r) {
+  if (!r) return '';
+  const c = comPonto(r.conteudo), a = comPonto(r.atividade);
+  return a ? `${c} Atividade: ${a}`.trim() : c;
+}
 
 export const APOIOS = {
   leitura: 'Leitura e escrita iniciais', compreensao: 'Compreensão de textos e enunciados', atencao: 'Atenção e organização',
@@ -129,15 +143,104 @@ function linhasUteis(todas) {
   return out;
 }
 
+// ---------- tolerância: a IA às vezes enfeita o formato (negrito, ####, tabelas, "Bloco 1: nome (0–5 min)") ----------
+const TODOS_CAMPOS = new Set(Object.values(CAMPOS).flatMap(m => [...m.keys()]));
+const TITULO_SOLTO_MAX = 70;
+
+// devolve [linhas canônicas, parte] ou null quando o título não é conhecido
+function tituloCanonico(t, parteAtual) {
+  const s = semAcento(t).toLowerCase();
+  let m;
+  if (/^aula\b/.test(s) || /^parte\s*1\b.*roteiro/.test(s) || /^roteiro do professor$/.test(s)) return [['# AULA'], 'aula'];
+  if (/^roteiro\b/.test(s)) return [['## ROTEIRO'], 'roteiro'];
+  if (/adaptada/.test(s) && !/^(parte\s*\d+\s*[:–-]?\s*)?vers(oes|ao) adaptadas?$|^(parte\s*\d+\s*[:–-]?\s*)?versoes adaptadas\b/.test(s)) {
+    const nome = t.replace(/^parte\s*\d+\s*[:–-]?\s*/i, '').replace(/^(?:apostila\s+)?adaptada\s*[:–-]\s*(?=adaptada)/i, '')
+      .replace(/^(?:apostila\s+)?adaptada\s*:\s*/i, '').replace(/^vers[ãa]o\s+/i, '').trim();
+    return [[`## ADAPTADA: ${nome}`], 'apostila'];
+  }
+  if (/^(parte\s*\d+\s*[:–-]?\s*)?(mini\s*)?apostila\b/.test(s)) return [['## APOSTILA'], 'apostila'];
+  if (/^(parte\s*\d+\s*[:–-]?\s*)?slides\b/.test(s)) return [['## SLIDES'], 'slides'];
+  if (/^(parte\s*\d+\s*[:–-]?\s*)?(resumo (para o |do )?)?diario\b/.test(s)) return [['## DIÁRIO'], 'diario'];
+  if ((m = t.match(/^hor[áa]rio\s*(\d+)\s*$/i))) return [[`### HORÁRIO ${m[1]}`], null];
+  if ((m = t.match(/^bloco\s*\d*\s*[:–.-]?\s*(.*?)\s*(?:\((\d+)\s*(?:–|-|a)\s*(\d+)\s*min[^)]*\))?\s*$/i)))
+    return [[`### BLOCO: ${m[1]}`, ...(m[2] ? [`tempo: ${m[2]}-${m[3]}`] : [])], null];
+  if ((m = t.match(/^slide\s*(\d+)\s*[:–.-]?\s*(.*)$/i))) return [[`### SLIDE ${m[1]}${m[2] ? ': ' + m[2] : ''}`], null];
+  if (/^se[çc][ãa]o\b/i.test(t)) return [['### SEÇÃO: ' + t.replace(/^se[çc][ãa]o\s*\d*\s*[:–.-]?\s*/i, '')], null];
+  if (/^atividades\b/.test(s)) return [['### ATIVIDADES'], null];
+  if ((m = t.match(/^(?:atividade|quest[ãa]o)\s*(\d*)/i))) return [[`### ATIVIDADE ${m[1]}`.trim()], null];
+  if (/^glossario/.test(s)) return [['### GLOSSÁRIO'], null];
+  if (/^verificacao/.test(s)) return [['### VERIFICAÇÃO'], null];
+  if (/^tarefa/.test(s)) return [['### TAREFA'], null];
+  if (/^fontes?\b/.test(s)) return [['### FONTES'], null];
+  if (/^(se sobrar ou faltar tempo|tempo extra)$/.test(s)) return [['### TEMPO EXTRA'], null];
+  if (/^objetivos?\b/.test(s)) return [['objetivo:'], null];
+  if (/^o que (os alunos )?precisam saber antes|^conhecimentos? previos?|^pre-?requisitos?/.test(s)) return [['antes:'], null];
+  if (/bncc/.test(s) && s.length < 40) return [['bncc:'], null];
+  if (/^materia(is|l)\b/.test(s)) return [['materiais:'], null];
+  if (/^(quadro|tabela) de tempos|^tempos da aula|^detalhamento dos blocos|^blocos em detalhe|^dados da aula|^gabarito\b/.test(s)) return [[], null];
+  if (parteAtual === 'apostila') return [[`### SEÇÃO: ${t.replace(/^\d+[.)]\s*/, '')}`], null];
+  return null;
+}
+
+function normalizar(linhas) {
+  const out = [];
+  const resumos = {};
+  let parteAtual = null;
+  for (const it of linhas) {
+    let t = it.texto.replace(/\\([*_#.\-()[\]|>])/g, '$1').replace(/\*\*/g, '');
+    const l = t.trim();
+    if (/^([-*_]\s*){3,}$/.test(l)) continue;                          // linha divisória
+    if (l.startsWith('|')) {                                            // tabela: só o resumo de cada bloco
+      const cel = l.split('|').map(c => c.trim()).filter(Boolean);
+      const k = cel.findIndex(c => /^bloco\s*\d+/i.test(c));
+      if (k >= 0 && cel[k + 1]) resumos[Number(cel[k].match(/\d+/)[0])] = cel[k + 1];
+      continue;
+    }
+    if (it.solto && RE.conversa.test(l)) { out.push({ ...it, texto: l }); continue; }
+    let m = l.match(/^(#{1,6})\s*(.+?)\s*#*$/);
+    const titulo = m ? m[2].replace(/:\s*$/, '').trim()
+      : (l.length <= TITULO_SOLTO_MAX && !/[.!?;]$/.test(l) && !/:\s*\S/.test(l) && !/^[-*•]\s/.test(l) && !/^\d+[.)]\s/.test(l) && !/^[a-z]\)/i.test(l) && !/^\(/.test(l)) ? l.replace(/:\s*$/, '') : null;
+    if (titulo) {
+      const c = tituloCanonico(titulo, parteAtual);
+      // título solto (sem #) só vale quando é um dos conhecidos, e nunca vira seção
+      if (c && (m || !c[0].some(x => x.startsWith('### SEÇÃO')))) {
+        if (!m && c[0].length === 0) continue;
+        if (c[1]) parteAtual = c[1];
+        c[0].forEach(x => out.push({ ...it, texto: x }));
+        continue;
+      }
+      if (m) { out.push({ ...it, texto: '### ' + titulo }); continue; }
+    }
+    // "* Rótulo: valor" com um campo conhecido vira "Rótulo: valor"
+    if ((m = l.match(/^[-*•]\s+([^:]{2,40}?)\s*:\s*(.*)$/)) && TODOS_CAMPOS.has(normChave(m[1]))) { out.push({ ...it, texto: `${m[1]}: ${m[2]}` }); continue; }
+    out.push({ ...it, texto: t });
+  }
+  return { linhas: out, resumos };
+}
+
+// Uma linha de continuação que a leitura tolerante transformaria: título, divisória, tabela, título solto conhecido
+// ("Atividades", "Slides", "Aula 2"…), bloco de código ou um campo da parte onde o texto está (contexto: 'aula', 'bloco',
+// 'secao', 'slide'…; sem contexto, nenhum campo vale ali). O escritor junta essa linha à anterior.
+export function linhaArriscadaAula(linha, contexto = null) {
+  const l = String(linha || '').replace(/\*\*/g, '').trim();
+  if (!l) return false;
+  if (/^#/.test(l) || /^```/.test(l) || /^\|/.test(l) || /^([-*_]\s*){3,}$/.test(l)) return true;
+  const m = l.match(RE.campo);
+  if (m && contexto && CAMPOS[contexto] && CAMPOS[contexto].has(normChave(m[1]))) return true;
+  const pareceTitulo = l.length <= TITULO_SOLTO_MAX && !/[.!?;]$/.test(l) && !/:\s*\S/.test(l) && !/^[-*•]\s/.test(l) && !/^\d+[.)]\s/.test(l) && !/^[a-z]\)/i.test(l) && !/^\(/.test(l);
+  if (pareceTitulo) { const c = tituloCanonico(l.replace(/:\s*$/, ''), null); if (c && !c[0].some(x => x.startsWith('### SEÇÃO'))) return true; }
+  return false;
+}
+
 export function lerAula(textoEntrada) {
   const todas = String(textoEntrada || '').replace(/\r\n?/g, '\n').split('\n');
-  const linhas = linhasUteis(todas);
-  const res = { aula: null, roteiro: null, apostilas: [], slides: [], erros: [], avisos: [] };
+  const { linhas, resumos } = normalizar(linhasUteis(todas));
+  const res = { aula: null, roteiro: null, apostilas: [], slides: [], diario: [], erros: [], avisos: [] };
   const erro = (linha, msg) => res.erros.push({ linha, msg });
   const aviso = (linha, msg) => res.avisos.push({ linha, msg });
 
   // partes lidas, na ordem em que aparecem (a mesma parte colada de novo substitui a anterior)
-  const partes = { aula: [], roteiro: [], apostila: [], slides: [] };
+  const partes = { aula: [], roteiro: [], apostila: [], slides: [], diario: [] };
   let parte = null;        // parte atual: { tipo, obj }
   let alvo = null;         // objeto que recebe os campos (a aula, um bloco, uma seção, um slide…)
   let tipoAlvo = null;     // chave em CAMPOS
@@ -170,7 +273,7 @@ export function lerAula(textoEntrada) {
       partes.aula.push(obj); parte = { tipo: 'aula', obj }; mudar('aula', obj); continue;
     }
     if (RE.roteiro.test(l)) {
-      const obj = { linha: n, blocos: [], verificacao: '', tarefa: '', fontes: [] };
+      const obj = { linha: n, blocos: [], verificacao: '', tarefa: '', fontes: [], tempoExtra: '' };
       partes.roteiro.push(obj); parte = { tipo: 'roteiro', obj }; mudar(null, null); continue;
     }
     if ((m = l.match(RE.adaptada))) {
@@ -186,11 +289,20 @@ export function lerAula(textoEntrada) {
       const obj = { linha: n, lista: [] };
       partes.slides.push(obj); parte = { tipo: 'slides', obj }; mudar(null, null); continue;
     }
+    if (RE.diario.test(l)) {
+      const obj = { linha: n, lista: [] };
+      partes.diario.push(obj); parte = { tipo: 'diario', obj }; mudar(null, null); continue;
+    }
     if (RE.outra2.test(l)) { aviso(n, `Parte desconhecida, ignorada: "${l.slice(0, 60)}"`); parte = null; mudar(null, null); continue; }
 
     // títulos de terceiro nível, conforme a parte
     if (RE.atividades.test(l)) { mudar(null, null); continue; }
     if (l.startsWith('###')) {
+      // o roteiro começou sem "## ROTEIRO": abre sozinho no primeiro bloco
+      if (parte && parte.tipo === 'aula' && (RE.bloco.test(l) || RE.verificacao.test(l) || RE.tarefa.test(l) || RE.fontes.test(l) || RE.extra.test(l))) {
+        const obj = { linha: n, blocos: [], verificacao: '', tarefa: '', fontes: [], tempoExtra: '' };
+        partes.roteiro.push(obj); parte = { tipo: 'roteiro', obj };
+      }
       const tipo = parte && parte.tipo;
       if (tipo === 'roteiro' && (m = l.match(RE.bloco))) {
         const b = { linha: n, titulo: m[1].trim(), tempo: '', resumo: '', slides: null, fazer: [], fala: '', perguntas: [], apoios: [], tempoExtra: '' };
@@ -198,6 +310,7 @@ export function lerAula(textoEntrada) {
       }
       if (tipo === 'roteiro' && RE.verificacao.test(l)) { mudar('verificacao', parte.obj); ultimo = { obj: parte.obj, prop: 'verificacao', jeito: 'texto' }; continue; }
       if (tipo === 'roteiro' && RE.tarefa.test(l)) { mudar('tarefa', parte.obj); ultimo = { obj: parte.obj, prop: 'tarefa', jeito: 'texto' }; continue; }
+      if (tipo === 'roteiro' && RE.extra.test(l)) { mudar(null, parte.obj); ultimo = { obj: parte.obj, prop: 'tempoExtra', jeito: 'texto' }; continue; }
       if (tipo === 'roteiro' && RE.fontes.test(l)) { mudar(null, parte.obj); ultimo = { obj: parte.obj, prop: 'fontes', jeito: 'lista', cadaLinha: true }; continue; }
       if (tipo === 'apostila' && (m = l.match(RE.secao))) {
         const s = { linha: n, titulo: m[1].trim(), texto: '', lembrar: '', imagens: [] };
@@ -209,6 +322,10 @@ export function lerAula(textoEntrada) {
         ativ = { ap: parte.obj, linhas: [{ texto: '### QUESTÃO', n, numeroEscrito: m[1] ? Number(m[1]) : null }] };
         continue;
       }
+      if (tipo === 'diario' && (m = l.match(RE.horario))) {
+        const d = { linha: n, numeroEscrito: m[1] ? Number(m[1]) : null, conteudo: '', atividade: '' };
+        parte.obj.lista.push(d); mudar('diario', d); continue;
+      }
       if (tipo === 'slides' && (m = l.match(RE.slide))) {
         const s = { linha: n, numeroEscrito: m[1] ? Number(m[1]) : null, titulo: m[2].trim(), texto: '', imagens: [], notas: '' };
         parte.obj.lista.push(s); mudar('slide', s); continue;
@@ -217,6 +334,11 @@ export function lerAula(textoEntrada) {
       mudar(null, null); continue;
     }
 
+    // no diário, os campos antes de "### HORÁRIO" são do primeiro horário
+    if (parte && parte.tipo === 'diario' && !tipoAlvo && (m = l.match(RE.campo)) && CAMPOS.diario.has(normChave(m[1]))) {
+      const d = { linha: n, numeroEscrito: null, conteudo: '', atividade: '' };
+      parte.obj.lista.push(d); mudar('diario', d);
+    }
     // campo: valor
     if (tipoAlvo && (m = l.match(RE.campo))) {
       const def = CAMPOS[tipoAlvo].get(normChave(m[1]));
@@ -278,8 +400,11 @@ export function lerAula(textoEntrada) {
   }
   res.apostilas = [...porNome.values()].sort((a, b) => Number(a.adaptada) - Number(b.adaptada));
   res.slides = slidesParte ? slidesParte.lista : [];
+  const diarioParte = ultimaDe(partes.diario, 'O resumo para o diário');
+  res.diario = diarioParte ? diarioParte.lista : [];
+  res.diarioLinha = diarioParte ? diarioParte.linha : null;
 
-  finalizar(res, erro, aviso);
+  finalizar(res, erro, aviso, resumos);
   res.erros.sort((a, b) => a.linha - b.linha);
   res.avisos.sort((a, b) => a.linha - b.linha);
   return res;
@@ -315,7 +440,7 @@ function lerAtividades(ap, erro, aviso) {
 }
 const troca = msg => msg.replace(/Questão (\d+)/g, 'Atividade $1').replace(/questão/g, 'atividade').replace(/### QUESTÃO/g, '### ATIVIDADE');
 
-function finalizar(res, erro, aviso) {
+function finalizar(res, erro, aviso, resumos = {}) {
   const a = res.aula;
   if (!a) {
     if (!res.roteiro && !res.apostilas.length && !res.slides.length) erro(1, 'Não encontrei a aula. Cole o bloco de código que começa com "# AULA" (Parte 1) e, depois, os blocos das outras partes.');
@@ -330,12 +455,13 @@ function finalizar(res, erro, aviso) {
   // roteiro: tempos seguidos, soma igual à duração
   const r = res.roteiro;
   if (r) {
-    r.verificacao = limpa(r.verificacao); r.tarefa = limpa(r.tarefa);
+    r.verificacao = limpa(r.verificacao); r.tarefa = limpa(r.tarefa); r.tempoExtra = limpa(r.tempoExtra);
     let fimAnterior = 0;
     r.blocos.forEach((b, i) => {
       b.n = i + 1;
       ['resumo', 'fala', 'tempoExtra'].forEach(c => { b[c] = limpa(b[c]); });
-      b.perguntas = b.perguntas.map(lerPergunta);
+      b.perguntas = b.perguntas.filter(p => !/^nenhuma\b/i.test(semAcento(p).trim())).map(lerPergunta);
+      if (!b.resumo && resumos[i + 1]) b.resumo = resumos[i + 1];
       const t = lerTempo(b.tempo);
       if (t.inicio != null) { b.inicio = t.inicio; b.fim = t.fim; }
       else if (t.minutos != null) { b.inicio = fimAnterior; b.fim = fimAnterior + t.minutos; }
@@ -380,14 +506,24 @@ function finalizar(res, erro, aviso) {
   });
   if (r && res.slides.length) {
     const usados = new Set();
-    r.blocos.forEach(b => (b.slidesLista || []).forEach(x => {
-      usados.add(x);
-      if (x > res.slides.length) aviso(b.linha, `Bloco ${b.n} cita o slide ${x}, mas há só ${res.slides.length} slides.`);
-    }));
+    r.blocos.forEach(b => {
+      const fora = (b.slidesLista || []).filter(x => { usados.add(x); return x > res.slides.length; });
+      if (fora.length) aviso(b.linha, `Bloco ${b.n} cita ${fora.length > 1 ? `os slides ${juntar(fora)}` : `o slide ${fora[0]}`}, mas há só ${plural(res.slides.length, 'slide', 'slides')}.`);
+    });
     const sobra = res.slides.filter(s => !usados.has(s.n)).map(s => s.n);
     if (r.blocos.some(b => b.slidesLista) && sobra.length)
       aviso(r.linha, `${sobra.length > 1 ? 'Os slides' : 'O slide'} ${juntar(sobra)} não ${sobra.length > 1 ? 'aparecem' : 'aparece'} em nenhum bloco do roteiro.`);
   }
+
+  // resumo para o diário
+  res.diario.forEach((d, i) => {
+    d.n = i + 1;
+    d.conteudo = limpa(d.conteudo).replace(/\s*\n+\s*/g, ' '); d.atividade = limpa(d.atividade).replace(/\s*\n+\s*/g, ' ');
+    const rotulo = res.diario.length > 1 ? `Resumo para o diário, horário ${d.n}` : 'Resumo para o diário';
+    if (!d.conteudo) aviso(d.linha, `${rotulo}: falta o conteúdo.`);
+    d.texto = textoDoDiario(d);
+    if (d.texto.length > LIMITE_DIARIO) aviso(d.linha, `${rotulo}: ${d.texto.length} caracteres; o limite é ${LIMITE_DIARIO}.`);
+  });
 
   // imagens e resumo
   const imagens = new Map();
@@ -411,6 +547,7 @@ function finalizar(res, erro, aviso) {
   };
 }
 
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const juntar = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : String(l[0]));
 
 export default lerAula;

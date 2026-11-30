@@ -2,7 +2,7 @@
 import { todos, pegar, guardar, apagar, arquivosDe, correcoesDaTurma } from './db.js';
 import { blobParaBase64, base64ParaBlob } from './util.js';
 import { carimbo, aparelho, descreverCarimbo, dataHora } from './aparelho.js';
-import { decidir, juntarTurmas, juntarCorrecoes } from './juntar.js';
+import { decidir, juntarTurmas, juntarCorrecoes, quando } from './juntar.js';
 
 const FORMATO = 'kaue-backup';
 // o que é deste aparelho e nunca vem de outro: o nome dele e a data do último backup feito aqui
@@ -23,10 +23,15 @@ async function cabecalho(tipo) {
 }
 
 export async function backupCompleto() {
-  const [provas, escolas, arquivos, config, turmas, correcoes, aulas] = await Promise.all([todos('provas'), todos('escolas'), todos('arquivos'),
-    todos('config'), todos('turmas'), todos('correcoes'), todos('aulas')]);
-  return { ...await cabecalho('completo'), provas, escolas, config: config.filter(c => !CONFIG_LOCAL.includes(c.chave)), turmas, correcoes, aulas,
-    arquivos: await arquivosParaJson(arquivos) };
+  const [provas, escolas, arquivos, config, turmas, correcoes, aulas, agenda] = await Promise.all([todos('provas'), todos('escolas'), todos('arquivos'),
+    todos('config'), todos('turmas'), todos('correcoes'), todos('aulas'), todos('agenda')]);
+  return { ...await cabecalho('completo'), provas, escolas, config: config.filter(c => !CONFIG_LOCAL.includes(c.chave) && !String(c.chave).startsWith('rascunho:')), turmas, correcoes, aulas,
+    agenda, arquivos: await arquivosParaJson(arquivos) };
+}
+
+// a agenda inteira (horários, planejamento, dias sem aula e registros), para levar a outro aparelho; sem as aulas ligadas a ela
+export async function backupDaAgenda() {
+  return { ...await cabecalho('agenda'), provas: [], escolas: [], config: [], agenda: await todos('agenda'), arquivos: [] };
 }
 
 // uma aula, com a escola e as imagens
@@ -56,8 +61,8 @@ export async function backupDaTurma(turmaId) {
 
 export function lerBackup(texto) {
   let dados;
-  try { dados = JSON.parse(texto); } catch (e) { throw new Error('Este arquivo não é um backup do Kauê.'); }
-  if (!dados || dados.formato !== FORMATO) throw new Error('Este arquivo não é um backup do Kauê.');
+  try { dados = JSON.parse(texto); } catch (e) { throw new Error('Este arquivo não é uma cópia do Kauê.'); }
+  if (!dados || dados.formato !== FORMATO) throw new Error('Este arquivo não é uma cópia do Kauê.');
   return dados;
 }
 
@@ -68,7 +73,7 @@ export async function restaurar(dados, { simular = false } = {}) {
   const gravar = (loja, obj) => (simular ? null : guardar(loja, obj));
   const r = { origem: dados.origem || null, exportadoEm: dados.exportadoEm, tipo: dados.tipo, conflitos: [],
     provas: { novas: [], atualizadas: [], mantidas: [], iguais: [] }, escolas: { novas: [], atualizadas: [], mantidas: [], iguais: [] },
-    aulas: { novas: [], atualizadas: [], mantidas: [], iguais: [] }, turmas: [] };
+    aulas: { novas: [], atualizadas: [], mantidas: [], iguais: [] }, turmas: [], agenda: { novos: 0, atualizados: 0, mantidos: 0, iguais: 0 } };
   const destino = { nova: 'novas', vindo: 'atualizadas', local: 'mantidas', igual: 'iguais' };
   const donosVindos = new Set();
 
@@ -95,6 +100,17 @@ export async function restaurar(dados, { simular = false } = {}) {
     const d = decidir(await pegar('escolas', e.id), e);
     r.escolas[destino[d]].push(e);
     if (d === 'nova' || d === 'vindo') { await gravar('escolas', e); donosVindos.add(e.id); }
+  }
+
+  // agenda: item por item (horário, tema, dia sem aula, registro), fica a alteração mais recente; o que foi apagado num aparelho sai do outro
+  const destinoAgenda = { nova: 'novos', vindo: 'atualizados', local: 'mantidos', igual: 'iguais' };
+  for (const it of dados.agenda || []) {
+    if (!it || !it.id) continue;
+    const local = await pegar('agenda', it.id);
+    const a = quando(local && local.alterado), b = quando(it.alterado);
+    const d = !local ? 'nova' : a && b && a === b ? 'igual' : b >= a ? 'vindo' : 'local';
+    if (!(d === 'nova' && it.apagado)) r.agenda[destinoAgenda[d]]++;
+    if (d === 'nova' || d === 'vindo') await gravar('agenda', it);
   }
 
   const correcoesVindas = dados.correcoes || [];
@@ -173,6 +189,13 @@ export async function resumoEmLinhas(r) {
   if (au.mantidas.length) pa.push(`${au.mantidas.length} sem mudança (a daqui é mais recente)`);
   if (au.iguais.length) pa.push(`${au.iguais.length} já igual aqui`);
   if (pa.length) linhas.push({ tipo: 'item', texto: `Aulas: ${pa.join(', ')}.` });
+  const ag = r.agenda || {};
+  const pg = [];
+  if (ag.novos) pg.push(plural(ag.novos, 'item novo', 'itens novos'));
+  if (ag.atualizados) pg.push(`${plural(ag.atualizados, 'atualizado', 'atualizados')} (o do arquivo é mais recente)`);
+  if (ag.mantidos) pg.push(`${ag.mantidos} sem mudança (o daqui é mais recente)`);
+  if (pg.length) linhas.push({ tipo: 'item', texto: `Agenda (horários, planejamento, dias sem aula e registros): ${pg.join(', ')}.` });
+  else if (ag.iguais) linhas.push({ tipo: 'item', texto: 'Agenda: já igual aqui.' });
   const e = r.escolas;
   if (e.novas.length || e.atualizadas.length) linhas.push({ tipo: 'item', texto: `Escolas: ${[e.novas.length && plural(e.novas.length, 'nova', 'novas'), e.atualizadas.length && plural(e.atualizadas.length, 'atualizada', 'atualizadas')].filter(Boolean).join(', ')}.` });
   if (r.imagens) linhas.push({ tipo: 'item', texto: `${plural(r.imagens, 'imagem', 'imagens')} de prova, de aula ou de cabeçalho.` });
