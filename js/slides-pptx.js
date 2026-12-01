@@ -1,6 +1,7 @@
 // Kauê — baixa os slides da aula em PowerPoint (.pptx), no próprio aparelho, com a biblioteca PptxGenJS (licença MIT)
 import { blobParaBase64 } from './util.js';
 import { semTituloProf, temaDe, tipoDoSlide } from './render-aula.js';
+import { semMarcas } from './banco-imagens.js';
 
 let carregando = null;
 function carregarPptx() {
@@ -50,13 +51,13 @@ export async function slidesPptx(res, arquivos, tema) {
     if (tipo === 'abertura') {
       sl.addShape('rect', { x: 0.7, y: 1.35, w: 1.1, h: 0.09, fill: { color: destaque }, line: { color: destaque } });
       sl.addText(s.titulo, { x: 0.7, y: 1.5, w: img ? 5.2 : 8.6, h: 1.5, fontFace: FONTE, fontSize: 40, bold: true, color: corTitulo, valign: 'top', fit: 'shrink' });
-      if (s.itens.length) sl.addText(s.itens.map(t => ({ text: t, options: { breakLine: true } })), { x: 0.7, y: 3.05, w: img ? 5.2 : 8.6, h: 1.6, fontFace: FONTE, fontSize: 20, color: corTexto, valign: 'top', paraSpaceAfter: 6, fit: 'shrink' });
+      if (s.itens.length) sl.addText(s.itens.map(t => ({ text: semMarcas(t), options: { breakLine: true } })), { x: 0.7, y: 3.05, w: img ? 5.2 : 8.6, h: 1.6, fontFace: FONTE, fontSize: 20, color: corTexto, valign: 'top', paraSpaceAfter: 6, fit: 'shrink' });
     } else {
       sl.addShape('rect', { x: 0.6, y: 0.5, w: 0.9, h: 0.08, fill: { color: destaque }, line: { color: destaque } });
       sl.addText(s.titulo, { x: 0.6, y: 0.65, w: 8.8, h: 0.95, fontFace: FONTE, fontSize: 30, bold: true, color: corTitulo, valign: 'top', fit: 'shrink' });
       if (s.itens.length) {
         const varios = s.itens.length > 1;
-        sl.addText(s.itens.map(t => ({ text: t, options: { bullet: varios ? { indent: 18, color: destaque } : false, breakLine: true } })),
+        sl.addText(s.itens.map(t => ({ text: semMarcas(t), options: { bullet: varios ? { indent: 18, color: destaque } : false, breakLine: true } })),
           { x: 0.6, y: 1.75, w: largTexto, h: 3.2, fontFace: FONTE, fontSize: 22, color: corTexto, valign: 'top', paraSpaceAfter: 10, fit: 'shrink' });
       }
     }
@@ -77,7 +78,7 @@ export async function slidesPptx(res, arquivos, tema) {
     const rodape = tipo === 'abertura' ? [res.aula && res.aula.escola, res.aula && semTituloProf(res.aula.professor)].filter(Boolean).join(' · ') : ((res.aula && res.aula.titulo) || '');
     sl.addText(rodape, { x: 0.6, y: A - 0.5, w: 7.6, h: 0.3, fontFace: FONTE, fontSize: 10, color: corTexto, transparency: 30 });
     sl.addText(`${s.n}/${total}`, { x: L - 1.6, y: A - 0.5, w: 1.0, h: 0.3, fontFace: FONTE, fontSize: 10, color: corTexto, transparency: 30, align: 'right' });
-    if (s.notas) sl.addNotes(s.notas);
+    if (s.notas) sl.addNotes(semMarcas(s.notas));
   }
   return pptx.write({ outputType: 'blob' });
 }

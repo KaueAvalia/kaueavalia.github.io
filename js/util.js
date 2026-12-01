@@ -94,3 +94,19 @@ export function aviso(msg, tipo = 'ok') {
 export const AVISO_APOIO = 'O Kauê é uma ferramenta de apoio. O conteúdo, as notas, os registros e os resultados são de responsabilidade de quem usa: revise sempre antes de imprimir, apresentar ou entregar.';
 export const AVISO_IMPRIMIR = 'Revise antes de imprimir: o Kauê monta as folhas, mas o conteúdo e o gabarito são de responsabilidade de quem usa.';
 export const AVISO_NOTAS = 'Confira antes de entregar: o Kauê calcula a partir do que foi lançado, e as notas e os resultados são de responsabilidade de quem usa.';
+
+// Apoio visual: na impressão com figuras do banco, a chave "preto e branco" clareia as figuras para a fotocópia
+export const CHAVE_FIGURAS_PB = '<label class="chave inline nao-imprimir chave-pb" id="chavePB" hidden><input type="checkbox" id="figurasPB"><span>Figuras em preto e branco, para fotocópia</span></label>';
+export function ligarChaveFigurasPB() {
+  const folhas = document.getElementById('folhas'), chave = document.getElementById('chavePB'), caixa = document.getElementById('figurasPB');
+  if (!folhas || !chave || !caixa || !folhas.querySelector('.picto-kaue, .cena-kaue')) return;
+  chave.hidden = false;
+  let ligada = false;
+  try { ligada = localStorage.getItem('kaue-figuras-pb') === '1'; } catch (e) { /* sem armazenamento */ }
+  caixa.checked = ligada;
+  folhas.classList.toggle('figuras-pb', ligada);
+  caixa.addEventListener('change', () => {
+    folhas.classList.toggle('figuras-pb', caixa.checked);
+    try { localStorage.setItem('kaue-figuras-pb', caixa.checked ? '1' : '0'); } catch (e) { /* sem armazenamento */ }
+  });
+}

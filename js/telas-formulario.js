@@ -53,7 +53,7 @@ function imagens(p, lista) {
   return `<div class="fc imagens-form"><span class="rotulo">Imagens</span>
     ${(lista || []).map((im, k) => `<div class="linha-form">${mini(im)}${im.arquivo && im.arquivo !== '[inserir]' && !mini(im) ? `<span class="arquivo-img" title="Arquivo">${esc(im.arquivo)}</span>` : ''}
       <input class="campo-form" data-c="${p}.${k}.legenda" value="${esc(im.legenda)}" placeholder="Descrição da imagem (ex.: Abaporu, de Tarsila do Amaral)" aria-label="Descrição da imagem ${k + 1}">${tirar(p, k, 'Tirar a imagem')}</div>`).join('')}
-    ${botao('imagem', p, '+ Imagem')}
+    ${botao('imagem', p, '+ Imagem')} ${botao('figura', p, '+ Figura do banco', { titulo: 'Pôr no texto uma figura do banco de imagens ou a fala de um personagem' })}
     ${(lista || []).some(im => !mini(im)) ? '<p class="ajuda">Você anexa a foto depois de salvar, na tela da prova ou da aula. Até lá, sai um quadro com a descrição.</p>' : ''}</div>`;
 }
 
@@ -231,6 +231,10 @@ function ligarEventos(raiz) {
     const obj = pegar(estado.modelo, d.dataset.abre);
     if (obj && typeof obj === 'object') obj._aberta = d.open;
   }, true);
+  raiz.addEventListener('focusout', e => {
+    const t = e.target;
+    if (t && t.tagName === 'TEXTAREA' && t.dataset.c) ultimoCursor = { c: t.dataset.c, pos: t.selectionStart };
+  });
   raiz.addEventListener('click', e => {
     const b = e.target.closest('[data-acao]'); if (!b || !estado) return;
     e.preventDefault();
@@ -273,6 +277,7 @@ function acao(nome, p, i, el) {
     case 'colunaB': alvo.colunaB.push({ texto: '', par: null }); foco = `${p}.colunaB.${alvo.colunaB.length - 1}.texto`; break;
     case 'criterio': alvo.criterios = alvo.criterios || []; alvo.criterios.push({ valor: null, texto: '' }); foco = `${p}.criterios.${alvo.criterios.length - 1}.texto`; break;
     case 'imagem': alvo.push({ arquivo: '[inserir]', legenda: '' }); foco = `${p}.${alvo.length - 1}.legenda`; break;
+    case 'figura': import('./telas-banco.js').then(m => m.escolherFigura()).then(marca => { if (marca) inserirFigura(p, marca); }); return;
     case 'lacuna': {
       const ta = document.querySelector(`[data-c="${p}"]`); if (!ta) return;
       const [a, b] = [ta.selectionStart, ta.selectionEnd];
@@ -285,6 +290,36 @@ function acao(nome, p, i, el) {
     default: if (estado.acoes && estado.acoes[nome]) { foco = estado.acoes[nome](alvo, i, p, el); if (foco === false) return; break; } return;
   }
   guardarRascunho(); desenhar(foco);
+}
+
+// Apoio visual: põe a marcação da figura (ou a linha da fala) no texto da questão, do texto-base, da seção ou do slide,
+// no ponto onde o cursor estava; se o cursor não estava nesse texto, no fim dele
+let ultimoCursor = null;
+function inserirFigura(pImagens, marca) {
+  const pai = pImagens.replace(/\.imagens$/, '');
+  const obj = pegar(estado.modelo, pai);
+  if (!obj) return;
+  const ehFala = /^(fala|pensa):/.test(marca);
+  if (Array.isArray(obj.itens) && !('enunciado' in obj) && !('texto' in obj)) {
+    obj.itens.push(ehFala ? marca + '…' : marca);
+    guardarRascunho(); desenhar(`${pai}.itens`); return;
+  }
+  const campo = 'enunciado' in obj ? 'enunciado' : 'texto';
+  const caminho = `${pai}.${campo}`;
+  const atual = obj[campo] || '';
+  let pos = ultimoCursor && ultimoCursor.c === caminho ? Math.min(ultimoCursor.pos, atual.length) : atual.length;
+  let antes = atual.slice(0, pos), depois = atual.slice(pos);
+  if (ehFala) {
+    if (antes && !antes.endsWith('\n')) antes += '\n';
+    if (depois && !depois.startsWith('\n')) depois = '\n' + depois;
+  } else {
+    if (antes && !/\s$/.test(antes)) antes += ' ';
+    if (depois && !/^\s/.test(depois)) depois = ' ' + depois;
+  }
+  obj[campo] = antes + marca + depois;
+  guardarRascunho(); desenhar(caminho);
+  const ta = document.querySelector(`[data-c="${caminho}"]`);
+  if (ta) { const fim = (antes + marca).length; ta.setSelectionRange(fim, fim); }
 }
 
 function desenhar(foco) {

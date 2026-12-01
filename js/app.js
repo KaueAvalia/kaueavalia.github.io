@@ -14,11 +14,12 @@ import { TUTORIAL } from './tutorial.js';
 import { montarOpiniao, enviarPendentes } from './opiniao.js';
 import { garantirNomeAparelho } from './nome-aparelho.js';
 import { aparelho, carimbo, nomearAparelho, descreverCarimbo, dataHora, sufixoArquivo, SUGESTOES_DE_NOME } from './aparelho.js';
-import { $, $$, esc, uid, num, dataCurta, NOMES_TIPO, baixar, nomeArquivo, medirImagem, prepararImagem, aviso, AVISO_APOIO, AVISO_IMPRIMIR } from './util.js';
+import { conferirFiguras, pictogramaHTML } from './banco-imagens.js';
+import { $, $$, esc, uid, num, dataCurta, NOMES_TIPO, baixar, nomeArquivo, medirImagem, prepararImagem, aviso, AVISO_APOIO, AVISO_IMPRIMIR, CHAVE_FIGURAS_PB, ligarChaveFigurasPB } from './util.js';
 
-const VERSAO_APP = '1.10.1';
+const VERSAO_APP = '1.11.0';
 // mude a data quando os termos mudarem: o aviso de primeiro uso aparece de novo em todos os aparelhos
-const VERSAO_TERMOS = '2026-11-29';
+const VERSAO_TERMOS = '2026-12-01';
 const tela = () => document.getElementById('tela');
 let urlsAbertas = [];
 const liberarUrls = () => { urlsAbertas.forEach(u => URL.revokeObjectURL(u)); urlsAbertas = []; };
@@ -48,6 +49,8 @@ const rotas = [
   [/^#\/provas$/, telaProvas],
   [/^#\/mais$/, telaMais],
   [/^#\/baixar$/, telaBaixar],
+  [/^#\/novidades$/, telaNovidades],
+  [/^#\/banco$/, () => import('./telas-banco.js').then(m => m.telaBanco())],
   [/^#\/corrigir$/, telaCorrigirEscolha],
   [/^#\/nova$/, () => telaNova('prova')],
   [/^#\/nova\/colar$/, () => telaTexto(null)],
@@ -102,7 +105,7 @@ async function navegar() {
     const m = h.match(re);
     if (m) {
       try { await fn(m); } catch (e) { console.error(e); tela().innerHTML = `<div class="cartao erro-geral"><h2>Algo deu errado</h2><p>${esc(e.message)}</p><a class="botao" href="#/">Voltar ao início</a></div>`; }
-      const secao = /^#\/(escola|backup|instrucoes|opiniao|mais|baixar)/.test(h) ? '#/mais' : /^#\/(turma|corrigir)/.test(h) ? '#/turmas'
+      const secao = /^#\/(escola|backup|instrucoes|opiniao|mais|baixar|novidades)/.test(h) ? '#/mais' : /^#\/(turma|corrigir)/.test(h) ? '#/turmas'
         : h.startsWith('#/aula') ? '#/aulas' : h.startsWith('#/agenda') ? '#/agenda' : /^#\/(provas$|prova\/|nova(\/|$)|imprimir\/)/.test(h) ? '#/provas' : '#/';
       $$('.topo nav a').forEach(a => a.classList.toggle('ativo', a.getAttribute('href') === secao));
       window.scrollTo(0, 0);
@@ -134,15 +137,21 @@ async function telaInicio() {
     ...turmas.map(t => ({ em: t.atualizadaEm || '', href: `#/turma/${t.id}`, tipo: 'Turma', nome: t.nome, quando: t.alterada || t.atualizadaEm })),
   ].sort((x, y) => y.em.localeCompare(x.em)).slice(0, 4);
   const temDados = provas.length + aulas.length + turmas.length > 0;
+  const iphone = iphoneSemInstalar()
+    ? `<div class="cartao lembrete aviso-iphone"><b>No iPhone, instale o Kauê na Tela de Início.</b> Aberto pelo Safari, ele pode perder os dados se ficar vários dias sem ser aberto. Instalado, fica protegido. <a href="#/instrucoes" data-ir="t-instalar">Como instalar</a></div>` : '';
+  const atualizado = versaoNova()
+    ? `<div class="cartao dica aviso-versao"><b>O Kauê foi atualizado para a versão ${VERSAO_APP}.</b> <a href="#/novidades">Ver o que mudou</a></div>` : '';
   const lembrete = temDados && (!ultimoBackup || Date.now() - new Date(ultimoBackup) > 7 * 864e5)
     ? `<div class="cartao lembrete"><b>Faça uma cópia de segurança.</b> Tudo fica só neste aparelho${ultimoBackup ? `, e a última cópia é de ${esc(dataCurta(ultimoBackup))}` : ''}. <a href="#/backup">Guardar uma cópia</a></div>` : '';
   tela().innerHTML = `
     <section class="cabeca"><h1>O que vamos fazer hoje?</h1></section>
+    ${iphone}
+    ${atualizado}
     ${comece}
     ${hoje}
     <div class="atalhos">
-      ${atalho('#/nova', 'Nova prova', 'Com a IA ou no formulário. O Kauê faz as versões, o gabarito e as folhas.')}
-      ${atalho('#/aula/nova', 'Nova aula', 'Com a IA ou no formulário: roteiro, apostila, adaptadas, slides e o resumo para o diário.')}
+      ${atalho('#/nova', 'Nova prova', 'Com a IA, no Word ou no formulário. O Kauê faz as versões, o gabarito e as folhas.')}
+      ${atalho('#/aula/nova', 'Nova aula', 'Com a IA, no Word ou no formulário: roteiro, apostila, adaptadas, slides e o resumo para o diário.')}
       ${atalho('#/corrigir', 'Corrigir provas', 'Digite o código da folha do aluno e marque as respostas.')}
       ${atalho('#/turmas', 'Turmas e notas', 'A planilha de cada turma, por trimestre ou bimestre.')}
       ${hoje ? '' : atalho('#/agenda', 'Agenda', 'Os horários, o planejamento de cada turma e o resumo para o diário.')}
@@ -152,6 +161,7 @@ async function telaInicio() {
       <div class="prova-num">${r.tipo}</div><div><h3>${esc(r.nome)}</h3><p class="meta pequeno">Alterada em ${esc(descreverCarimbo(r.quando))}</p></div></a>`).join('')}</div>` : ''}
     <p class="ajuda rodape-inicio aviso-apoio">${esc(AVISO_APOIO)}</p>
     <p class="ajuda rodape-inicio">Está testando o Kauê? <a href="#/opiniao">Conte o que achou</a> · <a href="#/instrucoes">Ajuda</a> · <a href="../termos.html">Termos de uso e privacidade</a></p>`;
+  $$('[data-ir]').forEach(a => a.addEventListener('click', () => sessionStorage.setItem('kaue-ir', a.dataset.ir)));
   const esc2 = $('#esconderComece');
   if (esc2) esc2.addEventListener('click', async () => { await db.definirConfig('comeceAquiEscondido', true); aviso('Pronto. Os passos continuam na Ajuda.'); telaInicio(); });
 }
@@ -169,7 +179,7 @@ async function telaProvas() {
     <section class="cabeca"><h1>Suas provas</h1><a class="botao principal grande" href="#/nova">+ Nova prova</a></section>
     ${!escolas.length ? `<div class="cartao dica"><b>Dica:</b> cadastre a sua escola para a prova sair com o cabeçalho certo. <a href="#/escola/nova">Cadastrar a escola</a></div>` : ''}
     ${provas.length ? `<div class="lista">${lista}</div>` : `<div class="cartao vazio"><img src="../img/apple-touch-icon.png" alt="" width="64" height="64">
-      <h2>Nenhuma prova ainda</h2><p>Monte a prova com o <a href="../downloads/Assistente-de-Provas-Kaue.pdf">Assistente de Provas Kauê</a> no Claude, no ChatGPT ou no Gemini e cole a resposta aqui, ou escreva as questões no formulário, sem IA.</p>
+      <h2>Nenhuma prova ainda</h2><p>Monte a prova com o <a href="../downloads/Assistente-de-Provas-Kaue.pdf">Assistente de Provas Kauê</a> no Claude, no ChatGPT ou no Gemini e cole a resposta aqui. Sem IA: escreva as questões no formulário ou abra o <a href="#/baixar">modelo do Word</a> preenchido.</p>
       <a class="botao principal" href="#/nova">Montar a primeira prova</a></div>`}`;
 }
 
@@ -184,6 +194,10 @@ function telaBaixar() {
       ${arq('Modelo-de-Aula-Kaue.docx', 'Modelo de aula (.docx)', 'Roteiro, apostila, slides e o resumo para o diário. Depois, abra em Nova aula › Abrir do Word.')}
       ${arq('Modelo-de-Agenda-Kaue.xlsx', 'Modelo de agenda (.xlsx)', 'Horários, planejamento, dias sem aula e ano letivo. Abre no Excel, no LibreOffice e no Google Planilhas. Depois, abra em Agenda › Planilha.')}
     </div>
+    <h2 class="titulo-secao">Apoio visual</h2>
+    <div class="lista lista-mais">
+      ${arq('Catalogo-do-Banco-de-Imagens-Kaue.pdf', 'Catálogo do banco de imagens (PDF)', 'As figuras com a palavra de cada uma, para consultar ou imprimir. No app, abra em Mais › Banco de imagens.')}
+    </div>
     <h2 class="titulo-secao">Para montar com a IA</h2>
     <div class="lista lista-mais">
       ${arq('Assistente-de-Provas-Kaue.pdf', 'Assistente de Provas (PDF)', 'Anexe numa conversa nova no Claude, no ChatGPT ou no Gemini e responda às perguntas. Depois, cole a resposta em Nova prova.')}
@@ -191,6 +205,43 @@ function telaBaixar() {
     </div>
     <p class="ajuda">A IA não entra no aparelho: a conversa com ela acontece no site da IA e precisa de internet. O resto do Kauê funciona sem conexão.</p>
     <p class="ajuda aviso-apoio">${esc(AVISO_APOIO)}</p>`;
+}
+
+// ---------- iPhone: o Safari pode apagar os dados de sites pouco abertos; instalado na Tela de Início, não ----------
+function iphoneSemInstalar() {
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let instalado = navigator.standalone === true;
+  try { instalado = instalado || matchMedia('(display-mode: standalone)').matches; } catch (e) { /* sem suporte */ }
+  return ios && !instalado;
+}
+
+// ---------- novidades: o que mudou em cada versão ----------
+const NOVIDADES = [
+  ['1.11.0', '01/12/2026', ['Apoio visual: um banco com 168 figuras desenhadas para o Kauê. Escreva [PICTOGRAMA: palavra] no texto da prova ou da aula e a figura sai com a palavra embaixo.', 'Cenas de quadrinho com 10 personagens: uma linha "fala: Davi feliz | texto" ou "pensa: Cléo pensando | texto" vira um balão.', 'Mais › Banco de imagens, para procurar as figuras e copiar a marcação; no formulário, o botão + Figura do banco.', 'Na impressão com figuras, a chave Figuras em preto e branco, para fotocópia. No Word, as figuras e as cenas também saem.', 'Termos de uso na versão 4: incluem as figuras e os personagens do banco de imagens e dizem como podem ser usados. Nada mudou no uso dos dados.']],
+  ['1.10.3', '01/12/2026', ['O PDF das notas sai com cada período numa página, e o resumo do ano na última.', 'No iPhone, o Início avisa quando o Kauê está aberto no Safari sem estar instalado na Tela de Início.', 'Esta página de novidades, em Mais.', 'Na Ajuda, as cinco opções de arredondamento e o caminho do Word nos atalhos do Início.']],
+  ['1.10.2', '30/11/2026', ['Termos de uso na versão 3: dizem onde ficam o site e o formulário de opinião e explicam que o Kauê monta as provas e as aulas, mas não cria o conteúdo. Nada mudou no uso dos dados.']],
+  ['1.10.1', '29/11/2026', ['No celular, a tela Dias sem aula cabe na largura, mesmo com duas escolas.']],
+  ['1.10.0', '29/11/2026', ['Agenda: os horários da semana, o planejamento de cada turma, os dias sem aula e o resumo pronto para o diário.', 'Modelo de agenda para o Excel, o LibreOffice e o Google Planilhas.']],
+  ['1.9.0', '29/11/2026', ['Abrir do Word: modelos de prova e de aula para o Word, o LibreOffice e o Google Docs.', 'Com isso, o Kauê passa a funcionar 100% sem internet. A IA é opcional.']],
+  ['1.8.0', '29/11/2026', ['Formulários para montar a prova e a aula sem IA.', 'O resumo para o diário nas aulas.']],
+  ['1.7.0', '29/11/2026', ['Marca nova, o Início com o Comece aqui e os atalhos, e Corrigir provas numa tela só.', 'Cópias de segurança mais simples e o nome do aparelho.']],
+  ['Até 1.6', '', ['Provas com versões e código, correção pelo celular, turmas, notas e aulas com roteiro, apostila e slides.']],
+];
+function versaoNova() {
+  try {
+    const vista = localStorage.getItem('kaue-versao-vista');
+    if (!vista) { localStorage.setItem('kaue-versao-vista', VERSAO_APP); return false; }
+    return vista !== VERSAO_APP;
+  } catch (e) { return false; }
+}
+function telaNovidades() {
+  try { localStorage.setItem('kaue-versao-vista', VERSAO_APP); } catch (e) { /* sem armazenamento */ }
+  tela().innerHTML = `<section class="cabeca"><div><p class="sobre"><a href="#/mais">‹ Mais</a></p><h1>Novidades</h1>
+      <p class="meta">O que mudou em cada versão. Você está na versão ${VERSAO_APP}.</p></div></section>
+    ${NOVIDADES.map(([v, data, itens]) => `<div class="cartao novidade"><h2>Versão ${esc(v)}${data ? ` <small class="meta">${esc(data)}</small>` : ''}</h2>
+      <ul>${itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}
+    <p class="ajuda">O Kauê se atualiza sozinho quando abre com internet. Quando aparecer o aviso de versão nova, feche e abra o app.</p>`;
 }
 
 // ---------- mais: escolas, cópias, ajuda, opinião, termos, este aparelho ----------
@@ -203,6 +254,8 @@ async function telaMais() {
       ${item('#/backup', 'Cópias de segurança', 'Guarde uma cópia de tudo, abra uma cópia ou leve os dados para outro aparelho.')}
       ${item('#/instrucoes', 'Ajuda', 'O passo a passo completo, com fotos. Abre mesmo sem internet.')}
       ${item('#/baixar', 'Modelos e Assistentes', 'Os modelos para o Word e os Assistentes para a IA. Baixam mesmo sem internet.')}
+      ${item('#/banco', 'Banco de imagens', 'As figuras e os personagens do Apoio visual, para provas e aulas adaptadas.')}
+      ${item('#/novidades', 'Novidades', 'O que mudou em cada versão do Kauê.')}
       ${item('#/opiniao', 'Dar opinião', 'Conte o que ajudou, o que travou e o que faltou.')}
       ${item('../termos.html', 'Termos de uso e privacidade', 'O que o Kauê faz com os seus dados (nada sai do aparelho) e as regras de uso.', true)}
     </div>
@@ -266,6 +319,16 @@ function irParaLinha(ta, linha) {
   ta.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
+// Apoio visual: quantas figuras do banco e cenas a prova (ou a aula) usa, e o que ficou de fora do banco
+export function resumoFiguras(texto) {
+  const f = conferirFiguras(texto);
+  const itens = [];
+  if (f.figuras.length || f.cenas) itens.push(`<li>Apoio visual: ${[f.figuras.length && `${f.figuras.length} ${f.figuras.length > 1 ? 'figuras' : 'figura'} do banco`, f.cenas && `${f.cenas} ${f.cenas > 1 ? 'cenas' : 'cena'} de quadrinho`].filter(Boolean).join(' e ')}</li>`);
+  if (f.fora.length) itens.push(`<li class="alerta">Fora do banco de imagens (sai um quadro para colar a figura): ${f.fora.map(esc).join(', ')}. Veja as palavras em Mais › Banco de imagens.</li>`);
+  if (f.semPersonagem.length) itens.push(`<li class="alerta">Personagem que não é da turma do Kauê (o balão sai sem desenho): ${f.semPersonagem.map(esc).join(', ')}.</li>`);
+  return itens.join('');
+}
+
 function mostrarLeitura(ta, existente) {
   const res = lerFormatoKaue(ta.value);
   const r = res.resumo || {};
@@ -285,6 +348,7 @@ function mostrarLeitura(ta, existente) {
         ${r.blocos ? `<li>${r.blocos} bloco${r.blocos > 1 ? 's' : ''} com texto-base</li>` : ''}
         <li class="${somaOk ? '' : 'alerta'}">Soma dos valores: ${num(r.somaValores)}${p.valor_total != null ? ` de ${num(p.valor_total)}` : ''}</li>
         ${r.imagens && r.imagens.length ? `<li>${r.imagens.length} ${r.imagens.length > 1 ? 'imagens' : 'imagem'} para anexar depois</li>` : ''}
+        ${resumoFiguras(ta.value)}
         ${provaPedeAdaptada(res) ? `<li>Versão adaptada: ${r.naAdaptada} questões</li>` : ''}
         ${r.paraRevisar && r.paraRevisar.length ? `<li class="alerta">Para revisar: questão ${r.paraRevisar.join(', ')}</li>` : ''}
       </ul>` : ''}
@@ -304,12 +368,14 @@ function mostrarLeitura(ta, existente) {
   });
 }
 
+// na prévia, as figuras do banco aparecem também nas alternativas e itens
+const comFiguras = t => esc(t).replace(/\[PICTOGRAMA:\s*([^\]]+)\]/gi, (_, w) => pictogramaHTML(w));
 function previaQuestoes(res) {
   return res.questoes.map((q, k) => {
     let extra = '';
-    if (q.tipo === 'multipla') extra = `<ol class="mini">${q.alternativas.map(a => `<li class="${a.certa ? 'certa' : ''}">${a.letra}) ${esc(a.texto)}</li>`).join('')}</ol>`;
-    if (q.tipo === 'vf') extra = `<ol class="mini">${q.itensVF.map(v => `<li><b>${v.resposta}</b> ${esc(v.texto)}</li>`).join('')}</ol>`;
-    if (q.tipo === 'associe') extra = `<ol class="mini">${q.colunaB.map(b => `<li><b>(${b.resposta})</b> ${esc(b.texto)}</li>`).join('')}</ol>`;
+    if (q.tipo === 'multipla') extra = `<ol class="mini">${q.alternativas.map(a => `<li class="${a.certa ? 'certa' : ''}">${a.letra}) ${comFiguras(a.texto)}</li>`).join('')}</ol>`;
+    if (q.tipo === 'vf') extra = `<ol class="mini">${q.itensVF.map(v => `<li><b>${v.resposta}</b> ${comFiguras(v.texto)}</li>`).join('')}</ol>`;
+    if (q.tipo === 'associe') extra = `<ol class="mini">${q.colunaB.map(b => `<li><b>(${b.resposta})</b> ${comFiguras(b.texto)}</li>`).join('')}</ol>`;
     if (q.tipo === 'discursiva') extra = `<p class="mini"><b>Resposta esperada:</b> ${esc(q.resposta)}</p>`;
     return `<div class="pq"><span class="pq-n">${k + 1}</span><div><span class="etq">${NOMES_TIPO[q.tipo] || ''}${q.valor != null ? ' · ' + num(q.valor) + ' pt' : ''}${q.revisar ? ' · <b class="alerta">revisar</b>' : ''}</span>
       ${textoHTML(q.enunciado, { lacunas: false })}${extra}</div></div>`;
@@ -477,6 +543,7 @@ async function telaImprimir(id, qual) {
     </div>
     <p class="dica-impressao nao-imprimir" id="encaixe">${qual === 'gabarito' ? 'Na janela de impressão, escolha <b>Salvar como PDF</b> ou a sua impressora.' : 'Encaixando as questões nas folhas…'}</p>
     <p class="dica-impressao nao-imprimir apoio-impressao">${esc(AVISO_IMPRIMIR)}</p>
+    ${CHAVE_FIGURAS_PB}
     <div class="folhas" id="folhas" style="--fonte-prova:${fonte};--tam:${opcoes.tamanho || 10}pt">${html}</div>`;
   if (qual !== 'gabarito') {
     const versoes = escolhidas.map(m => partesDaProva({ prova: res.prova, montada: m, escola, urls, opcoes, info }));
@@ -487,6 +554,7 @@ async function telaImprimir(id, qual) {
       + (aviso ? `<span class="aviso-encaixe">${esc(aviso)}</span>` : '');
     $('#imprimir').disabled = false;
   }
+  ligarChaveFigurasPB();
   document.title = `${res.prova.titulo || 'Prova'} – ${rotulo}`;
   $('#imprimir').addEventListener('click', async () => {
     if (qual !== 'gabarito') await registrarImpressao(prova, montadas);
@@ -549,7 +617,7 @@ async function telaEscola(idParam) {
   tela().innerHTML = `
     <section class="cabeca"><h1>${nova ? 'Nova escola' : esc(escola.nome)}</h1></section>
     <div class="cartao form">
-      <label class="rotulo" for="nome">Nome da escola</label><input id="nome" class="campo-form" value="${esc(escola.nome)}" placeholder="Colégio Força Máxima">
+      <label class="rotulo" for="nome">Nome da escola</label><input id="nome" class="campo-form" value="${esc(escola.nome)}" placeholder="Escola Municipal Exemplo">
       <label class="rotulo" for="prof">Professor(a) no cabeçalho</label><input id="prof" class="campo-form" value="${esc(escola.professor || '')}" placeholder="Seu nome, como deve sair na prova">
       <p class="ajuda">Se a prova trouxer o campo "professor", vale o da prova.</p>
       <span class="rotulo">Tipo de cabeçalho</span>
@@ -578,7 +646,7 @@ async function telaEscola(idParam) {
       <span class="rotulo">Campos do cabeçalho</span>
       <div class="campos-lista">${campo('professor', 'Professor(a)')}${campo('serie', 'Turma')}${campo('data', 'Data')}${campo('nota', 'Nota')}${campo('nome', 'Nome do aluno')}${campo('numero', 'Nº')}</div>
       <div class="extra"><label>Campo a mais <input id="extraRot" class="campo-form" value="${esc(escola.extra.rotulo)}" placeholder="Ex.: Unidade"></label>
-        <label>Valor <input id="extraVal" class="campo-form" value="${esc(escola.extra.valor)}" placeholder="Ex.: Jardim Primavera"></label></div>
+        <label>Valor <input id="extraVal" class="campo-form" value="${esc(escola.extra.valor)}" placeholder="Ex.: Centro"></label></div>
       <div class="acoes"><button class="botao principal" id="salvar">Salvar</button>
         <a class="botao" href="${voltar ? '#/prova/' + voltar : '#/escolas'}">Cancelar</a>
         ${nova ? '' : '<button class="botao perigo" id="excluir">Excluir escola</button>'}</div>
@@ -731,7 +799,7 @@ function avisoTermos() {
   fundo.className = 'termos-aviso nao-imprimir';
   fundo.innerHTML = `<div class="caixa" role="dialog" aria-modal="true" aria-labelledby="termos-titulo">
     <h2 id="termos-titulo">${antes ? 'Os termos foram atualizados' : 'Antes de começar'}</h2>
-    ${antes ? `<p class="o-que-mudou"><b>O que mudou:</b> fica mais claro que o Kauê é uma ferramenta de apoio, e isso vale também para as aulas e, quando chegarem, para a agenda e o resumo para o diário. O backup passou a se chamar cópia de segurança.</p>` : ''}
+    ${antes ? `<p class="o-que-mudou"><b>O que mudou:</b> fica mais claro que o Kauê é uma ferramenta de apoio, e isso vale também para as aulas, a agenda e o resumo para o diário. O backup passou a se chamar cópia de segurança.</p>` : ''}
     <ul>
       <li><b>O Kauê é gratuito e está em fase de testes.</b> Pode ter erros.</li>
       <li><b>É uma ferramenta de apoio.</b> Ele ajuda a montar, imprimir, corrigir e organizar, mas o conteúdo, as notas, os registros e os resultados são de responsabilidade de quem usa. Revise sempre antes de usar.</li>

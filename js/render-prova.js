@@ -1,5 +1,6 @@
 // Kauê — monta o HTML de impressão da prova e do gabarito (PDF pelo "Imprimir" do navegador)
 import { esc, pontosQuestao, num, NOMES_TIPO } from './util.js';
+import { pictogramaHTML, cenaHTML, separarCenas } from './banco-imagens.js';
 
 export const FONTES_PROVA = {
   atkinson: { nome: 'Atkinson (leitura fácil)', css: "'Atkinson Hyperlegible Next', Arial, sans-serif", word: 'Arial' },
@@ -17,19 +18,30 @@ function formula(tex, display = false) {
   catch (e) { return `<span class="tex">${esc(tex)}</span>`; }
 }
 
+// Apoio visual: [PICTOGRAMA: palavra] vira a figura do banco (fora do banco, o quadro para colar a figura);
+// linhas seguidas de "fala: Nome expressão | texto" ou "pensa: …" viram uma cena de quadrinho.
+// Um parágrafo só de figuras vira uma faixa, com as figuras maiores.
 export function textoHTML(t, { lacunas = false } = {}) {
   if (!t) return '';
   const guardados = [];
   const guardar = html => `\u0000${guardados.push(html) - 1}\u0000`;
-  let s = String(t);
+  const figuras = new Map();
+  const { texto, cenas } = separarCenas(String(t), i => `\u0001${i}\u0001`);
+  let s = texto;
   if (lacunas) s = s.replace(/\[\[(.+?)\]\]/g, (_, r) => guardar(`<span class="lacuna" style="--larg:${Math.max(6, Math.min(18, r.split('/')[0].length + 3))}ch"></span>`));
   s = s.replace(/\$\$([^$]+)\$\$/g, (_, f) => guardar(formula(f, true)));
   s = s.replace(/\$([^$\n]+)\$/g, (_, f) => guardar(formula(f)));
   s = s.replace(/\\ce\{((?:[^{}]|\{[^{}]*\})*)\}/g, (_, f) => guardar(formula(`\\ce{${f}}`)));
+  s = s.replace(/\[PICTOGRAMA:\s*([^\]]+)\]/gi, (_, termo) => { const k = guardar(''); figuras.set(k, termo); return k; });
   s = esc(s);
-  s = s.split(/\n{2,}/).map(p => p.replace(/\n/g, '<br>')).join('</p><p>');
-  s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => guardados[Number(i)]);
-  return `<p>${s}</p>`;
+  const soFiguras = p => figuras.size && /^(\s*\u0000\d+\u0000\s*)+$/.test(p) && (p.match(/\u0000\d+\u0000/g) || []).every(k => figuras.has(k));
+  const html = s.split(/\n{2,}/).map(p => {
+    const cena = p.trim().match(/^\u0001(\d+)\u0001$/);
+    if (cena) return cenaHTML(cenas[Number(cena[1])]);
+    if (soFiguras(p)) return `<div class="picto-faixa">${p.match(/\u0000\d+\u0000/g).map(k => pictogramaHTML(figuras.get(k), { simples: false })).join('')}</div>`;
+    return `<p>${p.replace(/\n/g, '<br>')}</p>`;
+  }).join('');
+  return html.replace(/\u0000(\d+)\u0000/g, (k, i) => (figuras.has(k) ? pictogramaHTML(figuras.get(k)) : guardados[Number(i)]));
 }
 
 export function figura(img, urls, classe = '') {

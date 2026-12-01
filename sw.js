@@ -1,5 +1,5 @@
 // Kauê — funciona sem internet: guarda os arquivos do app no aparelho
-const VERSAO = 'kaue-v1.10.1';
+const VERSAO = 'kaue-v1.11.0';
 const ARQUIVOS = [
   './',
   'app/',
@@ -10,6 +10,7 @@ const ARQUIVOS = [
   'css/prova.css',
   'downloads/Assistente-de-Aulas-Kaue.pdf',
   'downloads/Assistente-de-Provas-Kaue.pdf',
+  'downloads/Catalogo-do-Banco-de-Imagens-Kaue.pdf',
   'downloads/Modelo-de-Agenda-Kaue.xlsx',
   'downloads/Modelo-de-Aula-Kaue.docx',
   'downloads/Modelo-de-Prova-Kaue.docx',
@@ -43,6 +44,7 @@ const ARQUIVOS = [
   'img/marca/prancha-versoes.webp',
   'img/tutorial/agenda.webp',
   'img/tutorial/alunos.webp',
+  'img/tutorial/apoio-visual.webp',
   'img/tutorial/colar.webp',
   'img/tutorial/correcao.webp',
   'img/tutorial/discursiva.webp',
@@ -60,6 +62,7 @@ const ARQUIVOS = [
   'js/aparelho.js',
   'js/app.js',
   'js/backup.js',
+  'js/banco-imagens.js',
   'js/correcao.js',
   'js/db.js',
   'js/diagramar.js',
@@ -80,6 +83,7 @@ const ARQUIVOS = [
   'js/slides-pptx.js',
   'js/telas-agenda.js',
   'js/telas-aulas.js',
+  'js/telas-banco.js',
   'js/telas-formulario.js',
   'js/telas-turmas.js',
   'js/tutorial.js',

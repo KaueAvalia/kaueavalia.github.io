@@ -2,10 +2,12 @@
 import { esc, NOMES_TIPO } from './util.js';
 import { textoHTML, figura, questaoHTML, cabecalhoHTML } from './render-prova.js';
 import { APOIOS } from './formato-aula.js';
+import { pictogramaHTML } from './banco-imagens.js';
 
-// [PICTOGRAMA: palavra] e [IMAGEM: descrição] escritos no meio do texto viram quadros para colar a figura
+// [PICTOGRAMA: palavra] vira a figura do banco de imagens (fora do banco, um quadro para colar a figura);
+// [IMAGEM: descrição] vira um quadro com a descrição. Nos textos corridos, o textoHTML já desenhou as figuras e as cenas.
 export const marcadores = html => html
-  .replace(/\[PICTOGRAMA:\s*([^\]]+)\]/gi, '<span class="picto"><small>pictograma</small>$1</span>')
+  .replace(/\[PICTOGRAMA:\s*([^\]]+)\]/gi, (_, t) => pictogramaHTML(t))
   .replace(/\[IMAGEM:\s*([^\]]+)\]/gi, '<span class="img-marca">Imagem: $1</span>');
 const texto = t => marcadores(textoHTML(t));
 const lista = itens => (itens && itens.length ? `<ul>${itens.map(i => `<li>${marcadores(esc(i))}</li>`).join('')}</ul>` : '');

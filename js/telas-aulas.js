@@ -6,8 +6,9 @@ import { diagramar } from './diagramar.js';
 import { FONTES_PROVA } from './render-prova.js';
 import { professorPadrao } from './provas-dados.js';
 import { backupDaAula } from './backup.js';
-import { $, $$, esc, uid, baixar, nomeArquivo, medirImagem, prepararImagem, aviso, AVISO_APOIO, AVISO_IMPRIMIR } from './util.js';
+import { $, $$, esc, uid, baixar, nomeArquivo, medirImagem, prepararImagem, aviso, AVISO_APOIO, AVISO_IMPRIMIR, CHAVE_FIGURAS_PB, ligarChaveFigurasPB } from './util.js';
 import { carimbo, descreverCarimbo, sufixoArquivo } from './aparelho.js';
+import { conferirFiguras } from './banco-imagens.js';
 import { garantirNomeAparelho } from './nome-aparelho.js';
 
 const tela = () => document.getElementById('tela');
@@ -49,7 +50,7 @@ export async function telaAulas() {
   tela().innerHTML = `
     <section class="cabeca"><h1>Suas aulas</h1><a class="botao principal grande" href="#/aula/nova">+ Nova aula</a></section>
     ${aulas.length ? `<div class="lista">${aulas.map(item).join('')}</div>` : `<div class="cartao vazio"><img src="../img/apple-touch-icon.png" alt="" width="64" height="64">
-      <h2>Nenhuma aula ainda</h2><p>Planeje a aula com o <a href="${ASSISTENTE}">Assistente de Aulas Kauê</a> no Claude, no ChatGPT ou no Gemini e cole as respostas aqui, ou escreva a aula no formulário, sem IA.</p>
+      <h2>Nenhuma aula ainda</h2><p>Planeje a aula com o <a href="${ASSISTENTE}">Assistente de Aulas Kauê</a> no Claude, no ChatGPT ou no Gemini e cole as respostas aqui. Sem IA: escreva a aula no formulário ou abra o <a href="#/baixar">modelo do Word</a> preenchido.</p>
       <p class="ajuda">O Kauê monta o roteiro do professor, a apostila da turma, as versões adaptadas, os slides e o resumo para o diário, de graça e sem internet.</p>
       <a class="botao principal" href="#/aula/nova">Montar a primeira aula</a></div>`}`;
 }
@@ -159,7 +160,7 @@ export async function guardarAula(texto, res, existente, opcoes = {}) {
 }
 
 // ---------- uma aula ----------
-function conferencia(res, arquivos) {
+function conferencia(res, arquivos, texto = '') {
   const r = res.roteiro, a = res.aula;
   const ok = [], atencao = [];
   if (r && a && a.duracaoMin) {
@@ -178,6 +179,10 @@ function conferencia(res, arquivos) {
   if (res.imagens.length && !faltamImg.length) ok.push('Todas as imagens estão anexadas.');
   if (faltamImg.length) atencao.push(`${plural(faltamImg.length, 'imagem ainda não foi anexada', 'imagens ainda não foram anexadas')}. Sem ela, sai um quadro com a descrição.`);
   res.resumo.faltam.forEach(f => atencao.push(`Ainda não veio: ${f}. Quando a IA entregar, toque em "Acrescentar uma parte".`));
+  const fig = conferirFiguras(texto);
+  if (fig.figuras.length || fig.cenas) ok.push(`Apoio visual: ${[fig.figuras.length && plural(fig.figuras.length, 'figura do banco', 'figuras do banco'), fig.cenas && plural(fig.cenas, 'cena de quadrinho', 'cenas de quadrinho')].filter(Boolean).join(' e ')}.`);
+  if (fig.fora.length) atencao.push(`Fora do banco de imagens (sai um quadro para colar a figura): ${fig.fora.join(', ')}. Veja as palavras em Mais › Banco de imagens.`);
+  if (fig.semPersonagem.length) atencao.push(`Personagem que não é da turma do Kauê (o balão sai sem desenho): ${fig.semPersonagem.join(', ')}.`);
   if (res.aula && !res.diario.length) atencao.push('Ainda não há o resumo para o diário. Escreva em "Editar no formulário".');
   res.avisos.forEach(x => atencao.push(x.msg));
   return { ok, atencao };
@@ -191,7 +196,7 @@ export async function telaAula(id) {
   const a = res.aula || {};
   const escolas = await db.todos('escolas');
   const arquivos = await arquivosDaAula(aula, dados.escola);
-  const conf = conferencia(res, arquivos);
+  const conf = conferencia(res, arquivos, aula.texto);
   const turma = res.apostilas.find(x => !x.adaptada);
   const adaptadas = res.apostilas.filter(x => x.adaptada);
 
@@ -318,6 +323,7 @@ export async function telaImprimirAula(id, qual) {
     </div>
     <p class="dica-impressao nao-imprimir" id="encaixe">Montando as folhas…</p>
     <p class="dica-impressao nao-imprimir apoio-impressao">${esc(AVISO_IMPRIMIR)}</p>
+    ${CHAVE_FIGURAS_PB}
     <div class="folhas" id="folhas" style="--fonte-prova:${FONTES_PROVA.atkinson.css}"></div>`;
   const v = qual === 'roteiro' ? partesDoRoteiro(res)
     : partesDaApostila(ap, res, { escola, urls: mapa, info: { professor: res.aula.professor || await professorPadrao(escola) } });
@@ -327,6 +333,7 @@ export async function telaImprimirAula(id, qual) {
   const pags = resumo[0].paginas[0];
   $('#encaixe').innerHTML = `<b>${plural(pags, 'página', 'páginas')}${ap && ap.copias ? ` · ${plural(ap.copias, 'cópia', 'cópias')}` : ''}.</b> As folhas já vêm no tamanho certo: na janela de impressão, deixe a escala em <b>100%</b> (ou Padrão) e escolha <b>Salvar como PDF</b> ou a sua impressora.${ap && ap.apoios.includes('visao') ? ' Esta versão usa letra 18.' : ''}`;
   $('#imprimir').disabled = false;
+  ligarChaveFigurasPB();
   document.title = `${aula.titulo || 'Aula'} – ${rotulo}`;
   $('#imprimir').addEventListener('click', () => window.print());
   window.addEventListener('hashchange', () => { document.title = 'Kauê'; }, { once: true });

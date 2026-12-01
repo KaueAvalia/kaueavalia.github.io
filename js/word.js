@@ -1,6 +1,7 @@
 // Kauê — gera a prova e o gabarito em Word (.docx) no próprio aparelho, com a biblioteca docx.
 import { NOMES_TIPO, num, pontosQuestao } from './util.js';
 import { FONTES_PROVA, chaveImagem } from './render-prova.js';
+import { acharFigura, pictogramaSVG, cenaSVG, separarCenas, svgParaPng, semMarcas } from './banco-imagens.js';
 
 let carregando = null;
 export function carregarDocx() {
@@ -41,8 +42,14 @@ export function texPlano(tex) {
 }
 
 // texto com lacunas e fórmulas → lista de parágrafos, cada um com trechos { t, quebra }
-function trechos(texto, { lacunas = false } = {}) {
+// Apoio visual: a cena vira um parágrafo "\u0001C<n>\u0001" e a figura vira "\u0002palavra\u0002" (o Word troca pela imagem)
+function trechos(texto, { lacunas = false, cenas = null } = {}) {
   let s = String(texto || '');
+  if (cenas) {
+    const sep = separarCenas(s, i => `\u0001C${cenas.length + i}\u0001`);
+    cenas.push(...sep.cenas);
+    s = sep.texto.replace(/\[PICTOGRAMA:\s*([^\]]+)\]/gi, (_, t) => `\u0002${t.trim()}\u0002`);
+  } else s = semMarcas(s);
   if (lacunas) s = s.replace(/\[\[(.+?)\]\]/g, (_, r) => '_'.repeat(Math.max(8, Math.min(18, r.split('/')[0].length + 4))));
   s = s.replace(/\$\$([^$]+)\$\$/g, (_, f) => texPlano(f)).replace(/\$([^$\n]+)\$/g, (_, f) => texPlano(f))
     .replace(/\\ce\{((?:[^{}]|\{[^{}]*\})*)\}/g, m => texPlano(m));
@@ -61,11 +68,47 @@ export async function provaDocx({ prova, montada, escola, arquivos, opcoes, info
   const espaco = adaptada ? { after: 120, line: 360 } : { after: 60, line: 264 };
 
   const run = (t, extra = {}) => new TextRun({ text: t, font: fonte, size: tam, ...extra });
+
+  // Apoio visual: figuras do banco e cenas de quadrinho viram imagens PNG desenhadas no aparelho
+  const cenas = [], pngFig = new Map(), pngCena = new Map();
+  const ladoFig = Math.round((adaptada ? 52 : 42) * (tam / 20) / (adaptada ? 1.4 : 1));
+  async function prepararFiguras(texto) {
+    const t = String(texto || '');
+    for (const m of t.matchAll(/\[PICTOGRAMA:\s*([^\]]+)\]/gi)) {
+      const palavra = acharFigura(m[1]);
+      if (palavra && !pngFig.has(palavra)) { try { pngFig.set(palavra, await svgParaPng(pictogramaSVG(palavra, { simples: true }), 160)); } catch (e) { /* sai o texto */ } }
+    }
+  }
+  const runsDe = (linha, extra = {}) => String(linha).split(/\u0002([^\u0002]*)\u0002/).flatMap((parte, i) => {
+    if (i % 2 === 0) return parte ? [run(parte, extra)] : [];
+    const palavra = acharFigura(parte), png = palavra && pngFig.get(palavra);
+    if (!png) return [run(`[${parte}]`, { ...extra, italics: true })];
+    return [new ImageRun({ type: 'png', data: png.dados, transformation: { width: ladoFig, height: ladoFig } }), run(` ${parte} `, { ...extra, size: Math.max(14, tam - 6) })];
+  });
+  async function paragrafoCena(cena, larguraDxa) {
+    const chave = JSON.stringify(cena);
+    if (!pngCena.has(chave)) pngCena.set(chave, await svgParaPng(cenaSVG(cena), 1100).catch(() => null));
+    const png = pngCena.get(chave);
+    if (!png) return new Paragraph({ children: [run(semMarcas(cena.map(f => `${f.tipo}: ${f.rotulo} | ${f.texto}`).join('\n')))] });
+    const l = Math.round(larguraDxa * PX_POR_DXA), h = Math.round(l * png.altura / png.largura);
+    return new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60, after: 80 }, keepLines: true,
+      children: [new ImageRun({ type: 'png', data: png.dados, transformation: { width: l, height: h } })] });
+  }
   const pars = (texto, { lacunas = false, prefixo = [], alinhamento = AlignmentType.JUSTIFIED, extra = {} } = {}) =>
-    trechos(texto, { lacunas }).map((linhas, k) => new Paragraph({
-      alignment: alinhamento, spacing: espaco, ...extra,
-      children: [...(k === 0 ? prefixo : []), ...linhas.flatMap((l, i) => (i ? [run(l, { break: 1 })] : [run(l)]))],
-    }));
+    trechos(texto, { lacunas, cenas }).flatMap((linhas, k) => {
+      const c = linhas.length === 1 && linhas[0].trim().match(/^\u0001C(\d+)\u0001$/);
+      if (c) return k === 0 && prefixo.length ? [new Paragraph({ spacing: espaco, ...extra, children: prefixo }), { cena: cenas[Number(c[1])] }] : [{ cena: cenas[Number(c[1])] }];
+      return new Paragraph({
+        alignment: alinhamento, spacing: espaco, ...extra,
+        children: [...(k === 0 ? prefixo : []), ...linhas.flatMap((l, i) => (i ? [run('', { break: 1 }), ...runsDe(l)] : runsDe(l)))],
+      });
+    });
+  // troca os lugares de cena pelos parágrafos com a imagem da cena
+  const comCenas = async (lista, larguraDxa) => {
+    const out = [];
+    for (const p of lista) out.push(p && p.cena ? await paragrafoCena(p.cena, larguraDxa) : p);
+    return out;
+  };
 
   const tipoImagem = t => (/png/.test(t) ? 'png' : /gif/.test(t) ? 'gif' : /bmp/.test(t) ? 'bmp' : 'jpg');
   async function imagem(img, maxLarguraDxa, maxAlturaPx = 260) {
@@ -86,6 +129,16 @@ export async function provaDocx({ prova, montada, escola, arquivos, opcoes, info
     if (leg) out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 80 }, children: [run(leg, { size: tam - 4 })] }));
     return out;
   }
+
+  for (const it of montada.itens) {
+    if (it.tipo === 'bloco') await prepararFiguras(it.bloco.texto);
+    else if (it.q) {
+      const q = it.q;
+      const lista = k => (q[k] || []).map(x => x.texto);
+      for (const t of [q.enunciado, ...lista('alternativas'), ...lista('itensVF'), ...lista('colunaA'), ...lista('colunaB')]) await prepararFiguras(t);
+    }
+  }
+  await prepararFiguras(prova.instrucoes); await prepararFiguras(prova.mensagem_final);
 
   // ----- cabeçalho -----
   const cab = [];
@@ -139,7 +192,7 @@ export async function provaDocx({ prova, montada, escola, arquivos, opcoes, info
   cab.push(new Paragraph({ spacing: { before: 120, after: 120 },
     border: { top: { style: BorderStyle.SINGLE, size: 6, color: '333333', space: 2 }, bottom: { style: BorderStyle.SINGLE, size: 6, color: '333333', space: 2 } },
     children: [run(faixa, { size: 17 })] }));
-  if (prova.instrucoes) cab.push(...pars(prova.instrucoes, { extra: { shading: { type: ShadingType.CLEAR, fill: 'F2F2F2', color: 'auto' } } }));
+  if (prova.instrucoes) cab.push(...await comCenas(pars(prova.instrucoes, { extra: { shading: { type: ShadingType.CLEAR, fill: 'F2F2F2', color: 'auto' } } }), LARGURA_UTIL));
 
   // ----- questões -----
   const corpo = [];
@@ -148,18 +201,18 @@ export async function provaDocx({ prova, montada, escola, arquivos, opcoes, info
   for (const it of montada.itens) {
     if (it.tipo === 'bloco') {
       corpo.push(new Paragraph({ keepNext: true, spacing: { before: 120, after: 60 }, children: [run(it.bloco.titulo.toUpperCase(), { bold: true })] }));
-      if (it.bloco.texto) corpo.push(...pars(it.bloco.texto));
+      if (it.bloco.texto) corpo.push(...await comCenas(pars(it.bloco.texto), larguraColuna));
       for (const img of it.bloco.imagens) corpo.push(...await imagem(img, larguraColuna));
       continue;
     }
     if (it.tipo === 'semBloco') continue;
     const q = it.q;
     const valor = opcoes.mostrarValor && q.valor != null ? [run(`(${pontosQuestao(q.valor)}) `, { size: tam - 3 })] : [];
-    corpo.push(...pars(q.enunciado, { lacunas: q.tipo === 'complete', prefixo: [run(`${q.n}. `, { bold: true }), ...valor],
-      extra: { keepNext: true, spacing: { before: adaptada ? 240 : 140, ...espaco } } }));
+    corpo.push(...await comCenas(pars(q.enunciado, { lacunas: q.tipo === 'complete', prefixo: [run(`${q.n}. `, { bold: true }), ...valor],
+      extra: { keepNext: true, spacing: { before: adaptada ? 240 : 140, ...espaco } } }), larguraColuna));
     for (const img of q.imagens) corpo.push(...await imagem(img, larguraColuna));
     const item = (prefixo, texto) => new Paragraph({ indent: recuo, spacing: espaco, keepLines: true,
-      children: [run(prefixo), ...trechos(texto).flat().map((l, i) => run(i ? ' ' + l : l))] });
+      children: [run(prefixo), ...trechos(texto, { cenas: [] }).flat().flatMap((l, i) => runsDe(i ? ' ' + l : l))] });
     if (q.tipo === 'multipla') q.alternativas.forEach(a => corpo.push(item(`${marca}${a.letra}) `, a.texto)));
     if (q.tipo === 'vf') q.itensVF.forEach(v => corpo.push(item(marca, v.texto)));
     if (q.tipo === 'associe') {
@@ -192,7 +245,7 @@ export async function provaDocx({ prova, montada, escola, arquivos, opcoes, info
           children: [k === 0 ? run(String(q.n), { bold: true }) : (k <= q.alternativas.length ? run(circ('abcdefghij'[k - 1]), { font: 'Segoe UI Symbol', size: tam + 4 }) : run(''))] })] })) })) }));
     fim.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60 }, children: [run('Pinte só uma letra por questão.', { size: 15, color: '444444' })] }));
   }
-  if (prova.mensagem_final) fim.push(...pars(prova.mensagem_final, { alinhamento: AlignmentType.CENTER, extra: { spacing: { before: 200 } } }));
+  if (prova.mensagem_final) fim.push(...await comCenas(pars(prova.mensagem_final, { alinhamento: AlignmentType.CENTER, extra: { spacing: { before: 200 } } }), LARGURA_UTIL));
 
   const rodape = new Footer({ children: [new Paragraph({ tabStops: [{ type: TabStopType.RIGHT, position: LARGURA_UTIL }],
     children: [new TextRun({ text: `${prova.titulo || 'Prova'} · ${adaptada ? 'Adaptada' : 'Versão ' + montada.letra}`, font: 'Arial', size: 15, color: '666666' }),
@@ -239,7 +292,7 @@ export async function gabaritoDocx({ prova, montadas, gerado = '' }) {
         ...m.gabarito.map(g => new TableRow({ children: [cel(String(g.n), larg[0]), cel(NOMES_TIPO[g.tipo] || g.tipo, larg[1]),
           cel(g.tipo === 'discursiva' ? '—' : g.resposta, larg[2], { bold: true }), cel(num(g.valor), larg[3])] }))] }));
     m.gabarito.filter(g => g.tipo === 'discursiva').forEach(g => {
-      filhos.push(new Paragraph({ spacing: { before: 120 }, children: [run(`Questão ${g.n}. `, { bold: true }), run(g.respostaEsperada || 'Sem resposta esperada.')] }));
+      filhos.push(new Paragraph({ spacing: { before: 120 }, children: [run(`Questão ${g.n}. `, { bold: true }), run(semMarcas(g.respostaEsperada || 'Sem resposta esperada.'))] }));
       if ((g.aceitas || []).length) filhos.push(new Paragraph({ indent: { left: 360 }, children: [run('Também vale: ', { bold: true }), run(g.aceitas.map(a => a.texto).join(' · '))] }));
       (g.criterios || []).forEach(c => filhos.push(new Paragraph({ indent: { left: 360 }, children: [run(`${num(c.valor)}: `, { bold: true }), run(c.texto)] })));
     });
