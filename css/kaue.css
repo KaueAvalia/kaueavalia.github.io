@@ -281,6 +281,8 @@ table.planilha-impressa { width: 100%; border-collapse: collapse; font-family: A
 .planilha-impressa .total { font-weight: 700; }
 .rodape-planilha { font-size: 8pt; color: #666; margin-top: 3mm; }
 @media screen { .planilha-folha { min-height: 0 !important; } }
+/* cada período numa página (as folhas em pé têm o mesmo nome de página, então a quebra precisa ser pedida) */
+@media print { .planilha-folha + .planilha-folha { break-before: page; } }
 
 /* ---------- navegação no celular: barra embaixo ---------- */
 @media (max-width: 700px) {
@@ -693,3 +695,41 @@ table.planilha-impressa { width: 100%; border-collapse: collapse; font-family: A
   .ag-periodos .campo-form { width: 100%; min-width: 0; }
   .colunas-form .campo-form { min-width: 0; }
 }
+
+/* novidades */
+.cartao.novidade h2 { font-size: 20px; margin: 0 0 6px; }
+.cartao.novidade h2 small { font-family: var(--mono, monospace); font-size: 13px; margin-left: 8px; }
+.cartao.novidade ul { margin: 0; padding-left: 20px; }
+.cartao.novidade li { margin: 4px 0; }
+
+/* Apoio visual: chave da impressão em preto e branco */
+.chave-pb { display: flex; max-width: 210mm; margin: 10px auto 0; padding: 0 16px; font-size: 14px; color: var(--jenipapo); }
+.chave-pb[hidden] { display: none; }
+@media print { .chave-pb { display: none !important; } }
+
+/* Apoio visual: tela do banco de imagens e janela de escolha */
+.busca-banco { width: 100%; margin: 6px 0 10px; }
+.chips-banco { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.chips-banco .chip { border: 1.5px solid #D9D3C4; background: #fff; color: var(--jenipapo); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.chips-banco .chip.ativo { background: var(--jenipapo); border-color: var(--jenipapo); color: var(--palha); }
+.cat-banco { font-size: 16px; margin: 16px 0 8px; }
+.grade-banco { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.fig-banco { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 2px solid #E4DED0; border-radius: 14px; background: #fff; padding: 8px 4px 6px; cursor: pointer; font: inherit; color: var(--jenipapo); }
+.fig-banco:hover, .fig-banco:focus-visible { border-color: var(--urucum); }
+.fig-banco svg { width: 64px; height: 64px; }
+.fig-banco span { font-size: 13px; font-weight: 700; line-height: 1.15; text-align: center; }
+.grade-pers { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+.pers-banco svg { width: 72px; height: 82px; }
+.janela-banco { border: none; border-radius: 18px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 32px); }
+.janela-banco::backdrop { background: rgba(22, 32, 42, .55); }
+.janela-miolo { padding: 18px 18px 14px; }
+.janela-miolo h2 { margin: 6px 0; }
+.janela-escolher .lista-escolher { max-height: 46vh; overflow-y: auto; padding-right: 4px; }
+.fig-grande svg { width: 160px; height: 160px; display: block; margin: 0 auto; }
+.marca-banco { font-size: 16px; padding: 6px 10px; background: var(--palha); border-radius: 8px; display: inline-block; }
+.grade-expr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.grade-expr svg { width: 72px; height: 82px; }
+.chaves-fala { margin: 4px 0 6px; }
+.codigo-banco { background: var(--palha); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; font-size: 14px; }
+.cena-previa { border: 2px solid var(--jenipapo); border-radius: 12px; overflow: hidden; background: #fff; max-width: 560px; }
+.cena-previa svg { display: block; width: 100%; height: auto; }
