@@ -733,3 +733,58 @@ table.planilha-impressa { width: 100%; border-collapse: collapse; font-family: A
 .codigo-banco { background: var(--palha); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; font-size: 14px; }
 .cena-previa { border: 2px solid var(--jenipapo); border-radius: 12px; overflow: hidden; background: #fff; max-width: 560px; }
 .cena-previa svg { display: block; width: 100%; height: auto; }
+
+/* ---------- Observações ---------- */
+.obs-regras { margin: 6px 0 4px; padding-left: 20px; }
+.obs-regras li { margin: 6px 0; line-height: 1.45; }
+.obs-lista .obs-item h3 { margin: 6px 0 4px; font-size: 17px; }
+.obs-topo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.obs-data { font-weight: 700; color: var(--jenipapo); }
+.obs-texto { margin: 4px 0 8px; line-height: 1.5; white-space: normal; }
+.obs-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 4px 14px; align-items: end; }
+.obs-filtros .chave { grid-column: 1 / -1; }
+.obs-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.obs-alunos { max-height: 280px; overflow: auto; border: 1.5px solid #E2DACB; border-radius: 10px; padding: 6px 10px; margin: 8px 0; background: #fff; }
+.obs-alunos .chave.inline { display: flex; margin: 6px 0; }
+.obs-tipos { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.obs-sensivel { margin: 10px 0; }
+.obs-como summary { cursor: pointer; font-weight: 700; margin: 8px 0; }
+.senha-6 { max-width: 200px; font: 700 24px var(--mono, monospace); letter-spacing: 8px; text-align: center; }
+.obs-codigo { max-width: 340px; font: 700 18px var(--mono, monospace); letter-spacing: 2px; text-transform: uppercase; }
+.obs-codigo-grande { font: 700 clamp(22px, 6vw, 34px) var(--mono, monospace); letter-spacing: 3px; color: var(--jenipapo); background: var(--palha); border: 2px dashed var(--jenipapo); border-radius: 12px; padding: 14px; text-align: center; margin: 10px 0; word-break: break-all; }
+.obs-lembrete { background: var(--palha); padding: 2px 8px; border-radius: 6px; }
+.obs-abrir details { margin-top: 14px; }
+.obs-abrir summary { cursor: pointer; font-weight: 700; }
+.obs-conselho-opcoes { display: grid; gap: 4px 14px; }
+.so-imprimir { display: none; }
+.obs-folha h2 { font: 700 12pt Arial, sans-serif; margin: 5mm 0 2mm; }
+.obs-destaques { margin: 0 0 4mm; padding-left: 5mm; font: 9.5pt Arial, sans-serif; }
+.obs-tabela td { vertical-align: top; }
+.obs-tabela tr.obs-abaixo td.total { background: #F6DED7; }
+.obs-na-ficha { margin: 0; padding-left: 4mm; font: 9pt Arial, sans-serif; text-align: left; }
+.obs-na-ficha li { margin: 0.6mm 0; }
+@media print {
+  .so-imprimir { display: block; }
+  .obs-cartao-codigo { border: 1px solid #999; box-shadow: none; }
+}
+
+/* Ajuda por tarefa e o botão Como fazer? (desde a 1.12.0) */
+.abas-ajuda { display: flex; gap: 6px; margin: 0 0 14px; border-bottom: 2px solid var(--linha); }
+.abas-ajuda button { font: inherit; font-weight: 700; background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 10px 14px; cursor: pointer; color: inherit; }
+.abas-ajuda button[aria-selected="true"] { border-bottom-color: var(--urucum); }
+.grupo-tarefas { font-size: 19px; margin: 20px 0 8px; }
+details.tarefa { padding: 0; margin: 0 0 10px; }
+details.tarefa summary { cursor: pointer; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; list-style: none; }
+details.tarefa summary::-webkit-details-marker { display: none; }
+details.tarefa summary b::before { content: '▸ '; color: var(--urucum); }
+details.tarefa[open] summary b::before { content: '▾ '; }
+details.tarefa .tarefa-passos, details.tarefa .acoes { margin-left: 16px; margin-right: 16px; }
+details.tarefa .acoes { margin-bottom: 14px; }
+.tarefa-passos { padding-left: 22px; margin: 4px 0 12px; }
+.tarefa-passos li { margin: 7px 0; line-height: 1.45; }
+.botao.como-fazer { white-space: nowrap; color: var(--urucum-escuro); border-color: var(--linha); background: #fff; }
+.como-fazer-fundo { position: fixed; inset: 0; z-index: 100; background: rgba(22, 32, 42, .6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.como-fazer-fundo .caixa { background: #fff; border-radius: 18px; max-width: 560px; width: 100%; max-height: calc(100vh - 32px); overflow: auto; padding: 22px 22px 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+.como-fazer-fundo h2 { font-size: 24px; margin: 2px 0 8px; }
+.como-fazer-fundo .acoes { margin-top: 10px; }
+@media print { .como-fazer, .como-fazer-fundo { display: none !important; } }
