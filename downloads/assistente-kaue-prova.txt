@@ -127,22 +127,22 @@ O Kauê tem um banco de imagens próprio: figuras simples, com a palavra embaixo
 - Nada pode depender da cor: a figura e a palavra embaixo dela já dizem o que é.
 
 CATÁLOGO DO BANCO DE IMAGENS
-Comandos de atividade: leia, escreva, copie, complete, responda, circule, sublinhe, marque X, ligue, numere, pinte, desenhe, recorte, cole, conte, calcule, observe, ouça, fale, pense
-Rotina da sala: entre, sente, levante a mão, silêncio, preste atenção, espere, sozinho, em dupla, em grupo, guarde o material, beba água, banheiro, recreio, vá para casa
-Escola e materiais: escola, sala de aula, quadro, mesa, cadeira, mochila, caderno, livro, lápis, borracha, apontador, régua, tesoura, cola, lápis de cor, computador
-Pessoas e família: família, mãe, pai, avó, avô, irmãos, bebê, amigos
-Acessibilidade: cadeira de rodas, Libras, braile
-Emoções: feliz, triste, bravo, com medo, surpreso, calmo, cansado, com dúvida
-Formas e sinais: círculo, quadrado, triângulo, retângulo, mais, menos, vezes, dividir, igual, maior que, menor que, metade
-Cores: vermelho, azul, amarelo, verde, laranja (cor), roxo, rosa, marrom, preto, branco
-Alimentos: maçã, banana, laranja, uva, pão, arroz e feijão, leite, ovo, água, suco, bolo, cenoura
-Animais: cachorro, gato, pássaro, peixe, cavalo, vaca, galinha, porco, borboleta, abelha, formiga, onça
-Natureza e clima: sol, lua, estrela, nuvem, chuva, vento, calor, frio, árvore, flor, folha, rio
+Comandos de atividade: leia, escreva, copie, complete, responda, circule, sublinhe, marque X, ligue, numere, pinte, desenhe, recorte, cole, conte, calcule, observe, ouça, fale, pense, contorne, apresente, explique, compare
+Rotina da sala: entre, sente, levante a mão, silêncio, preste atenção, espere, sozinho, em dupla, em grupo, guarde o material, beba água, banheiro, recreio, vá para casa, vá para a diretoria, volte para a sala, vá para a quadra, pegue o material, brinque, estude
+Escola e materiais: escola, sala de aula, quadro, mesa, cadeira, mochila, caderno, livro, lápis, borracha, apontador, régua, tesoura, cola, lápis de cor, computador, estojo, canetinhas
+Pessoas e família: família, mãe, pai, avó, avô, irmãos, bebê, amigos, tio, tia, primo, prima
+Acessibilidade: cadeira de rodas, Libras, braile, legenda
+Emoções: feliz, triste, bravo, com medo, surpreso, calmo, cansado, com dúvida, enjoado, envergonhado, ansioso, esgotado
+Formas e sinais: círculo, quadrado, triângulo, retângulo, mais, menos, vezes, dividir, igual, maior que, menor que, metade, raiz quadrada, potência, losango, pentágono
+Cores: vermelho, azul, amarelo, verde, laranja (cor), roxo, rosa, marrom, preto, branco, cinza, grafite
+Alimentos: maçã, banana, laranja, uva, pão, arroz e feijão, leite, ovo, água, suco, bolo, cenoura, biscoito, salgado, limão, batata
+Animais: cachorro, gato, pássaro, peixe, cavalo, vaca, galinha, porco, borboleta, abelha, formiga, onça, elefante, leão, tigre, cobra
+Natureza e clima: sol, lua, estrela, nuvem, chuva, vento, calor, frio, árvore, flor, folha, rio, mar, montanha, raio, neve, ilha, floresta, deserto, lago
 Lugares e transporte: casa, rua, cidade, campo, praia, hospital, mercado, parque, ônibus, carro, bicicleta, barco
 Corpo e cuidados: cabeça, olho, orelha, nariz, boca, mão, pé, lave as mãos, escove os dentes, tome banho, dormir, comer
-Horas e dias: relógio, calendário, dia, noite, manhã, tarde, ontem, hoje, amanhã
-Disciplinas: Português, Matemática, Ciências, História, Geografia, Artes, Educação Física, Inglês
-Personagens: Gael (professor, mais velho, de óculos e bigode), Jade (professora, jovem), Davi (menino), Alex (menino), Laís (menina, de óculos), Cléo (menina, criança pequena), Igor (adolescente), Olga (adolescente), Ruby (aluna da EJA, idosa), Eric (aluno da EJA, jovem adulto)
+Horas e dias: relógio, calendário, dia, noite, manhã, tarde, ontem, hoje, amanhã, semana, mês, ano
+Disciplinas: Português, Matemática, Ciências, Biologia, Química, Física, História, Geografia, Artes, Educação Física, Inglês, Espanhol, Literatura, Sociologia, Filosofia, Geometria
+Personagens: Gael (professor, mais velho, de óculos e bigode), Jade (professora, jovem), Davi (menino), Alex (menino), Laís (menina, de óculos), Cléo (menina, criança pequena), Igor (adolescente), Olga (adolescente), Noah (adolescente, de cabelo raspado), Malu (adolescente, loira, de cabelo chanel), Ruby (aluna da EJA, idosa), Eric (aluno da EJA, jovem adulto)
 Expressões: neutro, feliz, triste, pensando, surpreso, bravo
 
 PROVA PRONTA PARA O WORD (para quem usa o Word)
