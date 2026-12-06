@@ -7,6 +7,7 @@ import {
   feriadosNacionais, feriadoEm, periodoEm, periodosIguais, DIVISOES, horarioAtivo, idDoRegistro, motivoSemAula,
 } from './agenda-calendario.js';
 import { agendaDaPlanilha, abasDaAgenda, planoPorParte, textoDoPeriodo } from './agenda-planilha.js';
+import { lerPlanejamento, abaDoPlanejamento, avisoDoTexto } from './formato-planejamento.js';
 import { lerPlanilha } from './ler-planilha.js';
 import { montarXlsx } from './xlsx.js';
 import { lerAula, textoDoDiario, LIMITE_DIARIO } from './formato-aula.js';
@@ -83,7 +84,8 @@ function comecoDaAgenda() {
       <li><b>Planejamento</b><p>Os temas de cada turma e disciplina, divididos em partes, com o número de aulas.</p></li>
       <li><b>Dias sem aula</b><p>Os feriados nacionais já estão lá. Acrescente os recessos e os feriados da sua cidade.</p></li>
     </ol>
-    <p class="ajuda">Prefere planilha? <a href="#/agenda/planilha">Preencha o modelo no Excel, no LibreOffice ou no Google Planilhas e abra aqui</a>.</p>
+    <p class="ajuda">Prefere planilha? <a href="#/agenda/planilha">Preencha o modelo no Excel, no LibreOffice ou no Google Planilhas e abra aqui</a>.
+      Fez o planejamento com a IA? <a href="#/agenda/colar">Cole aqui o que o Assistente Kauê entregou</a>.</p>
   </div>`;
 }
 
@@ -134,7 +136,8 @@ function cartaoAula(oc, ctx, aulas) {
       ${ligada ? `<p class="ag-ligada"><a href="#/aula/${esc(ligada.id)}">Abrir a aula: ${esc(ligada.titulo)}</a></p>` : ''}`
     : `<p class="ag-fim">O planejamento desta turma e disciplina acabou. <a href="#/agenda/plano/${esc(f.id)}">Acrescentar temas</a></p>`;
   const marcar = estado === 'dada'
-    ? `<div class="acoes"><button class="botao pequeno" data-acao="desfazer">Desfazer</button>${u ? `<button class="botao pequeno sutil" data-acao="maisUma">Precisa de mais uma aula para esta parte</button>` : ''}</div>`
+    ? `<div class="acoes"><button class="botao pequeno" data-acao="desfazer">Desfazer</button>${u ? `<button class="botao pequeno sutil" data-acao="maisUma">Precisa de mais uma aula para esta parte</button>` : ''}
+        <a class="botao pequeno sutil" href="#/observacoes/anotar?turma=${encodeURIComponent(f.turma || '')}&data=${esc(oc.data)}">Anotar observação</a></div>`
     : `<div class="acoes">${passou && !reg ? '<p class="ag-pendente">Deu esta aula? Marque para o planejamento seguir certo.</p>' : ''}
         <button class="botao pequeno principal" data-acao="dada">Aula dada</button><button class="botao pequeno" data-acao="semAula">Não houve aula</button></div>`;
   const resumos = resumosDe(oc, aulas);
@@ -480,10 +483,11 @@ export async function telaPlanejamento() {
   tela().innerHTML = `${cabeca('Planejamento', 'Os temas de cada turma e disciplina, em ordem. À esquerda: as aulas dadas (ou que já passaram) e o total.')}
     ${abas('#/agenda/planejamento')}
     ${frentes.length ? `<div class="lista">${frentes.map(item).join('')}</div>
-      <div class="acoes"><a class="botao" href="#/agenda/imprimir">Imprimir ou salvar PDF</a><button class="botao" id="excel">Baixar em Excel</button><button class="botao" id="word">Baixar em Word</button></div>
-      <p class="ajuda">O Excel sai no formato do modelo: dá para mudar lá e abrir de novo aqui, em <a href="#/agenda/planilha">Planilha</a>.</p>`
+      <div class="acoes"><a class="botao" href="#/agenda/colar">Colar da IA</a><a class="botao" href="#/agenda/imprimir">Imprimir ou salvar PDF</a><button class="botao" id="excel">Baixar em Excel</button><button class="botao" id="word">Baixar em Word</button></div>
+      <p class="ajuda">O Excel sai no formato do modelo: dá para mudar lá e abrir de novo aqui, em <a href="#/agenda/planilha">Planilha</a>. Fez o planejamento com o Assistente Kauê? Toque em <b>Colar da IA</b>.</p>`
     : `<div class="cartao vazio"><h2>Nenhuma turma e disciplina ainda</h2><p>Comece pelos horários: cadastre as turmas e disciplinas e a grade da semana.</p>
-      <a class="botao principal" href="#/agenda/horarios">Preencher os horários</a></div>`}`;
+      <a class="botao principal" href="#/agenda/horarios">Preencher os horários</a>
+      <p class="ajuda">Já tem o planejamento feito com o Assistente Kauê? <a href="#/agenda/colar">Cole aqui</a>: a turma e a disciplina entram junto.</p></div>`}`;
   if (frentes.length) {
     $('#excel').addEventListener('click', () => exportarExcel());
     $('#word').addEventListener('click', () => exportarWord());
@@ -759,6 +763,72 @@ export async function telaCalendario() {
 }
 
 // ---------- Planilha: modelo, abrir e outro aparelho ----------
+// ---------- o que vai entrar na agenda (da planilha ou do texto colado) ----------
+function mostrarPrevia(previa, resultado, { origem = 'planilha', avisos = null, depois = '#/agenda/planejamento', temaNovo = () => true } = {}) {
+  const r = resultado.resumo;
+  const itens = [
+    r.frentes && plural(r.frentes, 'turma e disciplina nova', 'turmas e disciplinas novas'),
+    r.horarios && plural(r.horarios, 'horário', 'horários'),
+    r.temas && `${plural(r.temas, 'tema', 'temas')}, com ${plural(r.aulas, 'aula', 'aulas')}`,
+    r.folgas && plural(r.folgas, 'dia sem aula', 'dias sem aula'),
+    r.escolas && `ano letivo de ${plural(r.escolas, 'escola', 'escolas')}`,
+  ].filter(Boolean);
+  const lista = avisos || resultado.avisos;
+  const repetidos = origem === 'texto'
+    ? `${plural(r.repetidos, 'parte de tema já estava', 'partes de temas já estavam')} na agenda e não se repete${r.repetidos === 1 ? '' : 'm'}.`
+    : `${plural(r.repetidos, 'linha já estava', 'linhas já estavam')} na agenda e não se repete${r.repetidos === 1 ? '' : 'm'}.`;
+  const frentes = resultado.itens.filter(i => i.tipo === 'frente').map(f => ({ f, temas: (f.temas || []).filter(temaNovo) })).filter(x => x.temas.length);
+  previa.innerHTML = `<div class="cartao ${resultado.vazia ? 'com-erros' : 'tudo-certo'}">
+    <h3>${resultado.vazia ? 'Nada novo para entrar' : 'Vai entrar na agenda'}</h3>
+    ${itens.length ? `<ul class="resumo">${itens.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${origem === 'texto' && frentes.length ? `<ul class="msgs">${frentes.map(({ f, temas }) => `<li><b>${esc(nomeDaFrente(f))}</b>${f.escola ? ` · ${esc(f.escola)}` : ''}: ${esc(temas.map(t => t.titulo).join(', '))}</li>`).join('')}</ul>` : ''}
+    ${r.repetidos ? `<p class="meta">${repetidos}</p>` : ''}
+    ${r.frentes && origem === 'texto' ? '<p class="ajuda">Turma e disciplina nova entram sem horários: depois, preencha em <b>Horários</b>. Se a turma já existe com outro nome, corrija o nome no texto e leia de novo.</p>' : ''}
+    ${lista.length ? `<h3>Confira</h3><ul class="msgs">${lista.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}
+    <div class="acoes">${resultado.vazia ? '' : '<button class="botao principal" id="juntar">Juntar à agenda</button>'}<button class="botao sutil" id="cancelar">Cancelar</button></div></div>`;
+  $('#cancelar', previa).addEventListener('click', () => { previa.innerHTML = ''; });
+  const j = $('#juntar', previa);
+  if (j) j.addEventListener('click', async () => {
+    j.disabled = true;
+    for (const it of resultado.itens) await salvar(it);
+    aviso(origem === 'texto' ? 'Pronto: o planejamento entrou na agenda.' : 'Pronto: a planilha entrou na agenda.');
+    location.hash = depois;
+  });
+}
+
+// ---------- colar o planejamento que a IA entregou (Formato Kauê – Planejamento) ----------
+export async function telaColarPlanejamento() {
+  tela().innerHTML = `<div id="ag">
+    ${cabeca('Colar o planejamento da IA', '', '<a href="#/agenda/planejamento">‹ Planejamento</a>')}
+    ${abas('')}
+    <div class="cartao">
+      <label for="texto" class="rotulo">Cole aqui a resposta da IA</label>
+      <p class="ajuda">Monte com o <b>Assistente Kauê – Planejamento</b> no Claude, no ChatGPT ou no Gemini. Pode colar a resposta inteira: o Kauê lê só o bloco de código, que começa com <b># PLANEJAMENTO</b>. Os temas entram no fim do planejamento da turma; o que já está lá não se repete.</p>
+      <textarea id="texto" class="texto-prova" spellcheck="false" placeholder="# PLANEJAMENTO&#10;turma: 7º ano B&#10;disciplina: Artes&#10;&#10;## TEMA: Arte rupestre&#10;- O que é arte rupestre | 1&#10;- Pigmentos e técnicas | 2"></textarea>
+      <div class="acoes"><button class="botao principal" id="ler">Ler o planejamento</button><a class="botao" href="#/agenda/planejamento">Cancelar</a></div>
+    </div>
+    <div id="previa"></div>
+  </div>`;
+  const ta = $('#texto');
+  ta.focus();
+  $('#ler').addEventListener('click', async () => {
+    const previa = $('#previa');
+    const lido = lerPlanejamento(ta.value, { hoje: hojeISO() });
+    if (lido.erros.length) {
+      previa.innerHTML = `<div class="cartao com-erros"><h3>O planejamento tem erros para corrigir</h3>
+        <ul class="msgs">${lido.erros.map(e => `<li>${e.n ? `Linha ${e.n}: ` : ''}${esc(e.texto)}</li>`).join('')}</ul>
+        <p class="ajuda">Corrija no texto acima e leia de novo, ou peça à IA para refazer o planejamento no Formato Kauê e cole a resposta nova.</p></div>`;
+      return;
+    }
+    const existentes = await db.todos('agenda');
+    const { aba, limite } = abaDoPlanejamento(lido.planos, existentes);
+    const resultado = agendaDaPlanilha([aba], existentes, { hoje: hojeISO(), novoId: uid });
+    const avisos = [...lido.avisos.map(a => `${a.n ? `Linha ${a.n}: ` : ''}${a.texto}`), ...resultado.avisos.map(a => avisoDoTexto(a, limite))];
+    const antigos = new Set(existentes.filter(i => i.tipo === 'frente').flatMap(f => (f.temas || []).map(t => t.id)));
+    mostrarPrevia(previa, resultado, { origem: 'texto', avisos, temaNovo: t => !antigos.has(t.id) });
+  });
+}
+
 export async function telaPlanilhaAgenda() {
   tela().innerHTML = `<div id="ag">
     ${cabeca('Agenda pela planilha', '', '<a href="#/agenda">‹ Agenda</a>')}
@@ -795,28 +865,7 @@ export async function telaPlanilhaAgenda() {
       previa.innerHTML = `<div class="cartao com-erros"><p>${esc(e.message || 'Não consegui ler a planilha.')}</p></div>`;
       return;
     }
-    const r = resultado.resumo;
-    const itens = [
-      r.frentes && plural(r.frentes, 'turma e disciplina nova', 'turmas e disciplinas novas'),
-      r.horarios && plural(r.horarios, 'horário', 'horários'),
-      r.temas && `${plural(r.temas, 'tema', 'temas')}, com ${plural(r.aulas, 'aula', 'aulas')}`,
-      r.folgas && plural(r.folgas, 'dia sem aula', 'dias sem aula'),
-      r.escolas && `ano letivo de ${plural(r.escolas, 'escola', 'escolas')}`,
-    ].filter(Boolean);
-    previa.innerHTML = `<div class="cartao ${resultado.vazia ? 'com-erros' : 'tudo-certo'}">
-      <h3>${resultado.vazia ? 'Nada novo para entrar' : 'Vai entrar na agenda'}</h3>
-      ${itens.length ? `<ul class="resumo">${itens.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-      ${r.repetidos ? `<p class="meta">${plural(r.repetidos, 'linha já estava', 'linhas já estavam')} na agenda e não se repete${r.repetidos === 1 ? '' : 'm'}.</p>` : ''}
-      ${resultado.avisos.length ? `<h3>Confira</h3><ul class="msgs">${resultado.avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}
-      <div class="acoes">${resultado.vazia ? '' : '<button class="botao principal" id="juntar">Juntar à agenda</button>'}<button class="botao sutil" id="cancelar">Cancelar</button></div></div>`;
-    $('#cancelar').addEventListener('click', () => { previa.innerHTML = ''; resultado = null; });
-    const j = $('#juntar');
-    if (j) j.addEventListener('click', async () => {
-      j.disabled = true;
-      for (const it of resultado.itens) await salvar(it);
-      aviso('Pronto: a planilha entrou na agenda.');
-      location.hash = '#/agenda/planejamento';
-    });
+    mostrarPrevia(previa, resultado);
   });
   $('#enviar').addEventListener('click', async () => {
     await garantirNomeAparelho();

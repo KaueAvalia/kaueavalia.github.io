@@ -837,10 +837,10 @@ export async function telaNova(tipo) {
     ${rasc && rasc.modelo ? `<div class="cartao lembrete"><b>Você tem ${prova ? 'uma prova' : 'uma aula'} começada no formulário</b> (${esc(dataHora(rasc.em))}). <a href="${base}/formulario">Continuar</a></div>` : ''}
     <div class="caminhos">
       <div class="cartao caminho"><h2>Com a IA</h2>
-        <p>Monte com o <b>Assistente de ${prova ? 'Provas' : 'Aulas'}</b> no Claude, no ChatGPT ou no Gemini. No fim, copie a resposta e cole aqui.</p>
+        <p>Monte com o <b>Assistente Kauê – ${prova ? 'Prova' : 'Aula'}</b> no Claude, no ChatGPT ou no Gemini. No fim, copie a resposta e cole aqui.</p>
         <p class="ajuda">A conversa com a IA precisa de internet.</p>
         <div class="acoes"><a class="botao principal" href="${base}/colar">Colar a resposta da IA</a>
-          <a class="botao" href="../downloads/Assistente-de-${prova ? 'Provas' : 'Aulas'}-Kaue.pdf">Baixar o Assistente</a></div></div>
+          <a class="botao" href="../downloads/Assistente-Kaue-${prova ? 'Prova' : 'Aula'}.pdf">Baixar o Assistente</a></div></div>
       <div class="cartao caminho"><h2>Abrir do Word</h2>
         <p>Preencha o <b>modelo ${prova ? 'de prova' : 'de aula'}</b> no Word, no LibreOffice ou no Google Docs e abra o arquivo aqui. O Kauê preenche o formulário para você conferir.${prova ? ' Imagens coladas no documento entram junto.' : ''}</p>
         <p class="ajuda">Funciona sem internet. Arquivos .docx ou .odt.</p>

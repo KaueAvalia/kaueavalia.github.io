@@ -1,7 +1,7 @@
 // Kauê — banco de dados no próprio aparelho (IndexedDB)
 const NOME = 'kaue';
-const VERSAO = 4;
-export const LOJAS = ['provas', 'escolas', 'arquivos', 'config', 'turmas', 'correcoes', 'aulas', 'agenda'];
+const VERSAO = 5;
+export const LOJAS = ['provas', 'escolas', 'arquivos', 'config', 'turmas', 'correcoes', 'aulas', 'agenda', 'observacoes'];
 
 let conexao = null;
 
@@ -31,6 +31,11 @@ function abrir() {
         const g = db.createObjectStore('agenda', { keyPath: 'id' });
         g.createIndex('tipo', 'tipo');
       }
+      // versão 5: observações dos alunos e da turma, para o conselho de classe
+      if (!db.objectStoreNames.contains('observacoes')) {
+        const o = db.createObjectStore('observacoes', { keyPath: 'id' });
+        o.createIndex('turma', 'turmaId');
+      }
     };
     req.onsuccess = () => {
       conexao = req.result;
@@ -59,6 +64,7 @@ export const apagar = (loja, id) => pedido(loja, 'readwrite', s => s.delete(id))
 export const arquivosDe = dono => pedido('arquivos', 'readonly', s => s.index('dono').getAll(dono));
 export const daAgenda = tipo => pedido('agenda', 'readonly', s => s.index('tipo').getAll(tipo));
 export const correcoesDaTurma = turmaId => pedido('correcoes', 'readonly', s => s.index('turma').getAll(turmaId));
+export const observacoesDaTurma = turmaId => pedido('observacoes', 'readonly', s => s.index('turma').getAll(turmaId));
 
 export async function apagarArquivosDe(dono) {
   const lista = await arquivosDe(dono);

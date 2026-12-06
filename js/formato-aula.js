@@ -1,5 +1,5 @@
 // Kauê — leitor do Formato Kauê – Aula
-// Lê as partes que o Assistente de Aulas entrega (roteiro, apostila, adaptadas e slides), cada uma num bloco de código,
+// Lê as partes que o Assistente Kauê – Aula entrega (roteiro, apostila, adaptadas e slides), cada uma num bloco de código,
 // coladas juntas ou uma embaixo da outra. As atividades usam o mesmo formato das questões da prova.
 // Funciona no navegador e no Node (módulo ES, sem dependências além do leitor da prova).
 import { lerFormatoKaue } from './formato-kaue.js';

@@ -9,17 +9,17 @@ import { backupCompleto, backupDaProva, lerBackup, restaurar, resumoEmLinhas } f
 import { telaTurmas, telaTurmaForm, telaTurma, telaAlunos, telaAvaliacao, telaCorrigirEscolha, telaCorrigirLista, telaCorrigir, telaImprimirTurma } from './telas-turmas.js';
 import { telaAulas, telaAulaTexto, telaAula, telaImprimirAula, telaSlides } from './telas-aulas.js';
 import { telaNova, telaProvaFormulario, telaAulaFormulario } from './telas-formulario.js';
-import { telaAgenda, telaSemana, telaHorarios, telaPlanejamento, telaPlano, telaCalendario, telaPlanilhaAgenda, telaImprimirAgenda, cartaoHoje } from './telas-agenda.js';
-import { TUTORIAL } from './tutorial.js';
+import { telaAgenda, telaSemana, telaHorarios, telaPlanejamento, telaPlano, telaCalendario, telaPlanilhaAgenda, telaColarPlanejamento, telaImprimirAgenda, cartaoHoje } from './telas-agenda.js';
+import { telaAjuda, botaoComoFazer } from './ajuda.js';
 import { montarOpiniao, enviarPendentes } from './opiniao.js';
 import { garantirNomeAparelho } from './nome-aparelho.js';
 import { aparelho, carimbo, nomearAparelho, descreverCarimbo, dataHora, sufixoArquivo, SUGESTOES_DE_NOME } from './aparelho.js';
 import { conferirFiguras, pictogramaHTML } from './banco-imagens.js';
 import { $, $$, esc, uid, num, dataCurta, NOMES_TIPO, baixar, nomeArquivo, medirImagem, prepararImagem, aviso, AVISO_APOIO, AVISO_IMPRIMIR, CHAVE_FIGURAS_PB, ligarChaveFigurasPB } from './util.js';
 
-const VERSAO_APP = '1.11.0';
+const VERSAO_APP = '1.12.0';
 // mude a data quando os termos mudarem: o aviso de primeiro uso aparece de novo em todos os aparelhos
-const VERSAO_TERMOS = '2026-12-01';
+const VERSAO_TERMOS = '2026-12-05';
 const tela = () => document.getElementById('tela');
 let urlsAbertas = [];
 const liberarUrls = () => { urlsAbertas.forEach(u => URL.revokeObjectURL(u)); urlsAbertas = []; };
@@ -80,12 +80,20 @@ const rotas = [
   [/^#\/agenda\/plano\/([^/?]+)$/, m => telaPlano(m[1])],
   [/^#\/agenda\/calendario(\?.*)?$/, telaCalendario],
   [/^#\/agenda\/planilha$/, telaPlanilhaAgenda],
+  [/^#\/agenda\/colar$/, telaColarPlanejamento],
   [/^#\/agenda\/imprimir(\?.*)?$/, telaImprimirAgenda],
   [/^#\/turmas$/, telaTurmas],
   [/^#\/turma\/nova$/, () => telaTurmaForm(null)],
   [/^#\/turma\/([^/?]+)\/editar$/, m => telaTurmaForm(m[1])],
   [/^#\/turma\/([^/?]+)\/alunos$/, m => telaAlunos(m[1])],
   [/^#\/turma\/([^/?]+)\/imprimir$/, m => telaImprimirTurma(m[1])],
+  [/^#\/turma\/([^/?]+)\/observacoes(\?.*)?$/, m => import('./telas-observacoes.js').then(o => o.telaObservacoesTurma(m[1]))],
+  [/^#\/turma\/([^/?]+)\/observacao\/([^/?]+)(\?.*)?$/, m => import('./telas-observacoes.js').then(o => o.telaObservacao(m[1], m[2]))],
+  [/^#\/turma\/([^/?]+)\/conselho(\?.*)?$/, m => import('./telas-observacoes.js').then(o => o.telaConselho(m[1]))],
+  [/^#\/observacoes$/, () => import('./telas-observacoes.js').then(o => o.telaObservacoes())],
+  [/^#\/observacoes\/senha$/, () => import('./telas-observacoes.js').then(o => o.telaLigarSenha())],
+  [/^#\/observacoes\/abrir$/, () => import('./telas-observacoes.js').then(o => o.telaAbrirObservacoes())],
+  [/^#\/observacoes\/anotar(\?.*)?$/, () => import('./telas-observacoes.js').then(o => o.telaAnotarDeFora())],
   [/^#\/turma\/([^/?]+)\/avaliacao\/([^/?]+)(\?.*)?$/, m => telaAvaliacao(m[1], m[2])],
   [/^#\/turma\/([^/?]+)\/corrigir\/([^/?]+)\/([^/?]+)$/, m => telaCorrigir(m[1], m[2], m[3])],
   [/^#\/turma\/([^/?]+)\/corrigir\/([^/?]+)$/, m => telaCorrigirLista(m[1], m[2])],
@@ -104,7 +112,7 @@ async function navegar() {
   for (const [re, fn] of rotas) {
     const m = h.match(re);
     if (m) {
-      try { await fn(m); } catch (e) { console.error(e); tela().innerHTML = `<div class="cartao erro-geral"><h2>Algo deu errado</h2><p>${esc(e.message)}</p><a class="botao" href="#/">Voltar ao início</a></div>`; }
+      try { await fn(m); botaoComoFazer(h); } catch (e) { console.error(e); tela().innerHTML = `<div class="cartao erro-geral"><h2>Algo deu errado</h2><p>${esc(e.message)}</p><a class="botao" href="#/">Voltar ao início</a></div>`; }
       const secao = /^#\/(escola|backup|instrucoes|opiniao|mais|baixar|novidades)/.test(h) ? '#/mais' : /^#\/(turma|corrigir)/.test(h) ? '#/turmas'
         : h.startsWith('#/aula') ? '#/aulas' : h.startsWith('#/agenda') ? '#/agenda' : /^#\/(provas$|prova\/|nova(\/|$)|imprimir\/)/.test(h) ? '#/provas' : '#/';
       $$('.topo nav a').forEach(a => a.classList.toggle('ativo', a.getAttribute('href') === secao));
@@ -123,7 +131,7 @@ async function telaInicio() {
   const escondido = await db.config('comeceAquiEscondido');
   const passos = [
     { feito: escolas.length > 0, titulo: 'Cadastre a sua escola', texto: 'O nome e o logo vão no cabeçalho das provas.', acao: '<a href="#/escola/nova">Cadastrar a escola</a>' },
-    { feito: provas.length + aulas.length > 0, titulo: 'Monte uma prova ou uma aula', texto: 'Do jeito que preferir: com a IA (o Assistente), no Word (o modelo) ou no formulário daqui. Sem IA, funciona sem internet.',
+    { feito: provas.length + aulas.length > 0, titulo: 'Monte uma prova ou uma aula', texto: 'Do jeito que preferir: com a IA (o Assistente Kauê), no Word (o modelo) ou no formulário daqui. Sem IA, funciona sem internet.',
       acao: '<a href="#/nova">Nova prova</a> · <a href="#/aula/nova">Nova aula</a>' },
     { feito: turmas.length > 0, titulo: 'Cadastre a turma', texto: 'Cole a lista de alunos. A correção pelo código lança as notas na planilha sozinha.', acao: '<a href="#/turma/nova">Cadastrar a turma</a>' },
   ];
@@ -179,7 +187,7 @@ async function telaProvas() {
     <section class="cabeca"><h1>Suas provas</h1><a class="botao principal grande" href="#/nova">+ Nova prova</a></section>
     ${!escolas.length ? `<div class="cartao dica"><b>Dica:</b> cadastre a sua escola para a prova sair com o cabeçalho certo. <a href="#/escola/nova">Cadastrar a escola</a></div>` : ''}
     ${provas.length ? `<div class="lista">${lista}</div>` : `<div class="cartao vazio"><img src="../img/apple-touch-icon.png" alt="" width="64" height="64">
-      <h2>Nenhuma prova ainda</h2><p>Monte a prova com o <a href="../downloads/Assistente-de-Provas-Kaue.pdf">Assistente de Provas Kauê</a> no Claude, no ChatGPT ou no Gemini e cole a resposta aqui. Sem IA: escreva as questões no formulário ou abra o <a href="#/baixar">modelo do Word</a> preenchido.</p>
+      <h2>Nenhuma prova ainda</h2><p>Monte a prova com o <a href="../downloads/Assistente-Kaue-Prova.pdf">Assistente Kauê – Prova</a> no Claude, no ChatGPT ou no Gemini e cole a resposta aqui. Sem IA: escreva as questões no formulário ou abra o <a href="#/baixar">modelo do Word</a> preenchido.</p>
       <a class="botao principal" href="#/nova">Montar a primeira prova</a></div>`}`;
 }
 
@@ -188,6 +196,10 @@ function telaBaixar() {
   const arq = (href, titulo, texto) => `<a class="cartao item-mais" href="../downloads/${href}" download><h3>${titulo}</h3><p class="meta">${texto}</p></a>`;
   tela().innerHTML = `<section class="cabeca"><div><p class="sobre"><a href="#/mais">‹ Mais</a></p><h1>Modelos e Assistentes</h1>
       <p class="meta">Ficam guardados no aparelho: baixam mesmo sem internet. Uso livre e gratuito, mantendo os créditos.</p></div></section>
+    <h2 class="titulo-secao">Para ler</h2>
+    <div class="lista lista-mais">
+      <a class="cartao item-mais" href="../downloads/Manual-do-Kaue.pdf" target="_blank" rel="noopener"><h3>Manual do Kauê (PDF)</h3><p class="meta">O guia completo, com as telas, para ler ou imprimir. É um arquivo grande (cerca de 9 MB): baixe com internet, de preferência no Wi-Fi.</p></a>
+    </div>
     <h2 class="titulo-secao">Para preencher sem IA, no Word ou no Excel</h2>
     <div class="lista lista-mais">
       ${arq('Modelo-de-Prova-Kaue.docx', 'Modelo de prova (.docx)', 'Abre no Word, no LibreOffice e no Google Docs. Depois, abra o arquivo em Nova prova › Abrir do Word.')}
@@ -200,9 +212,11 @@ function telaBaixar() {
     </div>
     <h2 class="titulo-secao">Para montar com a IA</h2>
     <div class="lista lista-mais">
-      ${arq('Assistente-de-Provas-Kaue.pdf', 'Assistente de Provas (PDF)', 'Anexe numa conversa nova no Claude, no ChatGPT ou no Gemini e responda às perguntas. Depois, cole a resposta em Nova prova.')}
-      ${arq('Assistente-de-Aulas-Kaue.pdf', 'Assistente de Aulas (PDF)', 'Planeja a aula com você e escreve o resumo para o diário. Depois, cole as respostas em Nova aula.')}
+      ${arq('Assistente-Kaue-Prova.pdf', 'Assistente Kauê – Prova (PDF)', 'Anexe numa conversa nova no Claude, no ChatGPT ou no Gemini e responda às perguntas. Depois, cole a resposta em Nova prova › Colar a resposta da IA.')}
+      ${arq('Assistente-Kaue-Aula.pdf', 'Assistente Kauê – Aula (PDF)', 'Roteiro, apostila, adaptadas com figuras, slides e o resumo para o diário. Depois, cole as partes em Nova aula › Colar a resposta da IA.')}
+      ${arq('Assistente-Kaue-Planejamento.pdf', 'Assistente Kauê – Planejamento (PDF)', 'Os temas, as partes e o número de aulas do período. Depois, cole em Agenda › Planejamento › Colar da IA.')}
     </div>
+    <p class="ajuda">Os três são o mesmo Assistente Kauê, um arquivo para cada trabalho, para caber nas versões gratuitas das IAs. Use um por conversa. Prefere colar em vez de anexar? Baixe o texto: ${['prova', 'aula', 'planejamento'].map(t => `<a href="../downloads/assistente-kaue-${t}.txt" download>${t}</a>`).join(', ')}.</p>
     <p class="ajuda">A IA não entra no aparelho: a conversa com ela acontece no site da IA e precisa de internet. O resto do Kauê funciona sem conexão.</p>
     <p class="ajuda aviso-apoio">${esc(AVISO_APOIO)}</p>`;
 }
@@ -218,6 +232,7 @@ function iphoneSemInstalar() {
 
 // ---------- novidades: o que mudou em cada versão ----------
 const NOVIDADES = [
+  ['1.12.0', '05/12/2026', ['Assistente Kauê: um nome, três arquivos (Prova, Aula e Planejamento), menores para caber nos planos gratuitos do ChatGPT e do Gemini. Um leva ao outro: o planejamento entrega um resumo para a aula, e a aula, um resumo para a prova. Baixe em Mais › Modelos e Assistentes.', 'Agenda › Planejamento › Colar da IA: cole o planejamento que o Assistente Kauê – Planejamento montou, e cada aula ganha a sua data, pulando os feriados.', 'Observações: anote o que você observa de cada aluno ou da turma, com a data e o tipo. A ficha do conselho de classe sai pronta, com as notas do período, para imprimir ou baixar em Word. Fica na turma, em Mais › Observações e na Agenda, depois de Aula dada.', 'Senha das Observações, se você quiser: 6 números, com lembrete e código de recuperação. Ninguém consegue recuperar a senha por você, por isso leia as orientações antes de ligar.', 'Ajuda por tarefa: em Mais › Ajuda, escolha o que quer fazer e veja o passo a passo. As telas principais ganharam o botão Como fazer?.', 'Vídeos curtos, de menos de um minuto e só com legendas, na página Como usar do site: um para cada parte do Kauê.', 'Termos de uso na versão 5: incluem as Observações e a senha. Nada sai do seu aparelho.']],
   ['1.11.0', '01/12/2026', ['Apoio visual: um banco com 168 figuras desenhadas para o Kauê. Escreva [PICTOGRAMA: palavra] no texto da prova ou da aula e a figura sai com a palavra embaixo.', 'Cenas de quadrinho com 10 personagens: uma linha "fala: Davi feliz | texto" ou "pensa: Cléo pensando | texto" vira um balão.', 'Mais › Banco de imagens, para procurar as figuras e copiar a marcação; no formulário, o botão + Figura do banco.', 'Na impressão com figuras, a chave Figuras em preto e branco, para fotocópia. No Word, as figuras e as cenas também saem.', 'Termos de uso na versão 4: incluem as figuras e os personagens do banco de imagens e dizem como podem ser usados. Nada mudou no uso dos dados.']],
   ['1.10.3', '01/12/2026', ['O PDF das notas sai com cada período numa página, e o resumo do ano na última.', 'No iPhone, o Início avisa quando o Kauê está aberto no Safari sem estar instalado na Tela de Início.', 'Esta página de novidades, em Mais.', 'Na Ajuda, as cinco opções de arredondamento e o caminho do Word nos atalhos do Início.']],
   ['1.10.2', '30/11/2026', ['Termos de uso na versão 3: dizem onde ficam o site e o formulário de opinião e explicam que o Kauê monta as provas e as aulas, mas não cria o conteúdo. Nada mudou no uso dos dados.']],
@@ -250,9 +265,10 @@ async function telaMais() {
   const item = (href, titulo, texto, fora) => `<a class="cartao item-mais" href="${href}"${fora ? ' target="_blank" rel="noopener"' : ''}><h3>${titulo}</h3><p class="meta">${texto}</p></a>`;
   tela().innerHTML = `<section class="cabeca"><h1>Mais</h1></section>
     <div class="lista lista-mais">
+      ${item('#/observacoes', 'Observações', 'Anotações sobre os alunos e a turma, para o conselho de classe. Senha opcional.')}
       ${item('#/escolas', 'Escolas', 'O nome, o logo e o cabeçalho de cada escola, para as provas.')}
       ${item('#/backup', 'Cópias de segurança', 'Guarde uma cópia de tudo, abra uma cópia ou leve os dados para outro aparelho.')}
-      ${item('#/instrucoes', 'Ajuda', 'O passo a passo completo, com fotos. Abre mesmo sem internet.')}
+      ${item('#/instrucoes', 'Ajuda', 'O passo a passo de cada tarefa e o tutorial completo, com fotos. Abre mesmo sem internet.')}
       ${item('#/baixar', 'Modelos e Assistentes', 'Os modelos para o Word e os Assistentes para a IA. Baixam mesmo sem internet.')}
       ${item('#/banco', 'Banco de imagens', 'As figuras e os personagens do Apoio visual, para provas e aulas adaptadas.')}
       ${item('#/novidades', 'Novidades', 'O que mudou em cada versão do Kauê.')}
@@ -296,7 +312,7 @@ async function telaTexto(id) {
     <section class="cabeca"><div>${existente ? '' : '<p class="sobre"><a href="#/nova">‹ Nova prova</a></p>'}<h1>${existente ? 'Editar o texto da prova' : 'Colar uma prova'}</h1></div></section>
     <div class="cartao">
       <label for="texto" class="rotulo">Cole aqui a resposta da IA</label>
-      <p class="ajuda">Pode colar a resposta inteira: o Kauê lê só o que está dentro do bloco de código.${existente ? '' : ' Ainda não montou a prova? Baixe o <a href="../downloads/Assistente-de-Provas-Kaue.pdf">Assistente de Provas</a>, anexe numa conversa nova no Claude, no ChatGPT ou no Gemini e responda às perguntas.'}</p>
+      <p class="ajuda">Pode colar a resposta inteira: o Kauê lê só o que está dentro do bloco de código.${existente ? '' : ' Ainda não montou a prova? Baixe o <a href="../downloads/Assistente-Kaue-Prova.pdf">Assistente Kauê – Prova</a>, anexe numa conversa nova no Claude, no ChatGPT ou no Gemini e responda às perguntas.'}</p>
       <textarea id="texto" class="texto-prova" spellcheck="false" placeholder="# PROVA&#10;titulo: Prova de Artes – 3º trimestre&#10;...">${esc(existente ? existente.texto : '')}</textarea>
       <div class="acoes"><button class="botao principal" id="ler">Ler a prova</button>
         ${existente ? `<a class="botao" href="#/prova/${id}">Cancelar</a>` : `<a class="botao" href="#/nova">Cancelar</a>`}</div>
@@ -726,7 +742,8 @@ async function telaBackup() {
   tela().innerHTML = `
     <section class="cabeca"><div><p class="sobre"><a href="#/mais">‹ Mais</a></p><h1>Cópias de segurança</h1></div><a class="botao" href="#/instrucoes" data-ir="t-aparelhos">Guia completo</a></section>
     <div class="cartao"><h2>Guardar uma cópia de tudo</h2>
-      <p>As provas, aulas, turmas, notas, a agenda, as escolas e as imagens ficam só neste aparelho, neste navegador. A cópia é um arquivo com tudo, para guardar no Drive ou levar para outro aparelho.</p>
+      <p>As provas, aulas, turmas, notas, observações, a agenda, as escolas e as imagens ficam só neste aparelho, neste navegador. A cópia é um arquivo com tudo, para guardar no Drive ou levar para outro aparelho.</p>
+      <p class="ajuda">A cópia leva as observações sobre os alunos: guarde o arquivo com cuidado e não mande em grupos. Com a senha das Observações ligada, elas vão embaralhadas e só abrem com a sua senha ou o código de recuperação.</p>
       <p class="ajuda">O arquivo termina em <b>.json</b>, um formato que só o Kauê precisa ler. Não abra para editar. O nome dele diz de qual aparelho e de que hora ele é, como <code>kaue-backup-${esc(nomeArquivo(eu.nome || 'meu-celular'))}-2026-11-25-0812.json</code>.</p>
       <p class="meta">${ultimo ? 'Última cópia: ' + dataHora(ultimo) : 'Nenhuma cópia feita ainda.'}${uso ? ' · ' + uso : ''}${persistente ? ' · armazenamento protegido' : ''}</p>
       <div class="acoes"><button class="botao principal" id="baixar">Guardar uma cópia de tudo</button></div></div>
@@ -737,6 +754,7 @@ async function telaBackup() {
         <li><b>Notas:</b> o Kauê junta aluno por aluno. Se a mesma nota foi lançada nos dois aparelhos, fica a mais recente.</li>
         <li><b>Provas, aulas e escolas:</b> fica a versão alterada por último.</li>
         <li><b>Agenda:</b> item por item (horário, tema, dia sem aula, resumo), fica o que foi mudado por último.</li>
+        <li><b>Observações:</b> uma por uma, fica a alterada por último. Com a senha ligada, elas chegam trancadas.</li>
       </ul>
       <label class="botao">Abrir uma cópia<input type="file" id="arquivo" accept=".json,application/json" hidden></label>
       <div id="resultadoRest"></div></div>
@@ -773,14 +791,8 @@ async function telaBackup() {
 }
 
 // ---------- ajuda (o mesmo tutorial do portal, guardado no app para funcionar sem internet) ----------
-async function telaInstrucoes() {
-  tela().innerHTML = `<section class="cabeca"><div><p class="sobre"><a href="#/mais">‹ Mais</a></p><h1>Ajuda</h1></div><div class="acoes-cabeca"><a class="botao" href="#/opiniao">Dar opinião</a><a class="botao" href="../tutorial.html">Abrir no portal</a></div></section>
-    <article class="tutorial no-app">${TUTORIAL.replaceAll('{{IMG}}', '../img/tutorial')}</article>`;
-  $$('.tutorial a[href^="#t-"]').forEach(a => a.addEventListener('click', e => {
-    e.preventDefault(); const alvo = document.getElementById(a.getAttribute('href').slice(1)); if (alvo) alvo.scrollIntoView({ behavior: 'smooth' }); }));
-  const ir = sessionStorage.getItem('kaue-ir');
-  if (ir) { sessionStorage.removeItem('kaue-ir'); const alvo = document.getElementById(ir); if (alvo) setTimeout(() => alvo.scrollIntoView(), 50); }
-}
+// a Ajuda (Por tarefa e Tutorial completo) e o botão Como fazer? ficam em ajuda.js
+function telaInstrucoes() { telaAjuda(); }
 
 // ---------- opinião ----------
 async function telaOpiniao() {
@@ -799,12 +811,12 @@ function avisoTermos() {
   fundo.className = 'termos-aviso nao-imprimir';
   fundo.innerHTML = `<div class="caixa" role="dialog" aria-modal="true" aria-labelledby="termos-titulo">
     <h2 id="termos-titulo">${antes ? 'Os termos foram atualizados' : 'Antes de começar'}</h2>
-    ${antes ? `<p class="o-que-mudou"><b>O que mudou:</b> fica mais claro que o Kauê é uma ferramenta de apoio, e isso vale também para as aulas, a agenda e o resumo para o diário. O backup passou a se chamar cópia de segurança.</p>` : ''}
+    ${antes ? `<p class="o-que-mudou"><b>O que mudou:</b> entraram as Observações, para o conselho de classe, e a senha opcional delas. As observações também ficam só neste aparelho, e ninguém consegue recuperar a senha por você.</p>` : ''}
     <ul>
       <li><b>O Kauê é gratuito e está em fase de testes.</b> Pode ter erros.</li>
       <li><b>É uma ferramenta de apoio.</b> Ele ajuda a montar, imprimir, corrigir e organizar, mas o conteúdo, as notas, os registros e os resultados são de responsabilidade de quem usa. Revise sempre antes de usar.</li>
-      <li><b>Suas provas, aulas, turmas e notas ficam só neste aparelho.</b> Nada vai para um servidor do Kauê. Guarde uma cópia de segurança com frequência.</li>
-      <li><b>Dados dos alunos:</b> registre só o nome e o número. Não registre laudos, diagnósticos nem o motivo da prova adaptada.</li>
+      <li><b>Suas provas, aulas, turmas, notas e observações ficam só neste aparelho.</b> Nada vai para um servidor do Kauê. Guarde uma cópia de segurança com frequência.</li>
+      <li><b>Dados dos alunos:</b> registre o nome, o número e, nas observações, só fatos da vida escolar. Não registre laudos, diagnósticos, saúde nem o motivo da prova adaptada.</li>
     </ul>
     <div class="acoes"><a href="../termos.html" target="_blank" rel="noopener">Ler os termos completos</a><button class="botao principal grande" type="button">Li e concordo</button></div></div>`;
   document.body.appendChild(fundo);

@@ -21,19 +21,19 @@
 <body class="portal">
 <header class="portal-topo"><div class="barra">
   <a href="index.html" class="marca" aria-label="Kauê, página inicial"><img src="img/logo-sobre-jenipapo.png" alt="Kauê" height="38"></a>
-  <nav aria-label="Portal"><a href="index.html" class="ativo">Início</a><a href="tutorial.html" class="">Tutorial</a><a href="sobre.html" class="">Sobre</a><a href="marca.html" class="">A marca</a><a href="opiniao.html" class="">Opinião</a><a href="app/" class="app">Abrir o app</a></nav>
+  <nav aria-label="Portal"><a href="index.html" class="ativo">Início</a><a href="como-usar.html" class="">Como usar</a><a href="tutorial.html" class="">Tutorial</a><a href="sobre.html" class="">Sobre</a><a href="marca.html" class="">A marca</a><a href="opiniao.html" class="">Opinião</a><a href="app/" class="app">Abrir o app</a></nav>
 </div></header>
 <main>
 <section class="hero">
   <div class="hero-texto">
     <span class="selo-fase">Gratuito · em fase de testes</span>
     <h1>Provas prontas, versões contra cola e correção pelo código.</h1>
-    <p>O Kauê ajuda o professor a montar provas e aulas com inteligência artificial, no Word ou no próprio formulário, imprimir versões embaralhadas com gabarito e corrigir digitando o código da folha. A nota vai direto para a planilha da turma, e a agenda mostra o que dar em cada horário, com o resumo pronto para o diário. Funciona no computador e no celular. Depois de aberto uma vez, use 100% sem internet; a IA é opcional.</p>
+    <p>O Kauê ajuda o professor a montar provas e aulas com inteligência artificial, no Word ou no próprio formulário, imprimir versões embaralhadas com gabarito e corrigir digitando o código da folha. A nota vai direto para a planilha da turma, a agenda mostra o que dar em cada horário, com o resumo pronto para o diário, e as observações da turma ajudam no conselho de classe. Funciona no computador e no celular. Depois de aberto uma vez, use 100% sem internet; a IA é opcional.</p>
     <div class="hero-acoes">
       <a class="botao principal grande" href="app/">Abrir o app</a>
-      <a class="botao claro grande" href="downloads/Assistente-de-Provas-Kaue.pdf" download>Baixar o Assistente de Provas</a>
+      <a class="botao claro grande" href="#assistente">Conhecer o Assistente Kauê</a>
     </div>
-    <p class="hero-nota">Sem cadastro e sem senha. Suas provas e notas ficam no seu aparelho. <b>Novo:</b> a <a href="tutorial.html#t-agenda">Agenda</a>, com o planejamento de cada turma e o resumo para o diário.</p>
+    <p class="hero-nota">Sem cadastro e sem conta. Suas provas, notas e observações ficam no seu aparelho. <b>Novo na 1.12:</b> o <a href="#assistente">Assistente Kauê</a>, agora também para o planejamento, e as <a href="tutorial.html#t-observacoes">Observações</a> para o conselho de classe, com senha se você quiser. <a href="como-usar.html">Por onde começar?</a></p>
   </div>
   <div class="hero-video">
     <video id="videoTopo" autoplay muted loop playsinline preload="metadata" poster="img/video-capa.jpg"
@@ -49,9 +49,9 @@
 
 <section class="secao" id="como-funciona">
   <h2>Como funciona</h2>
-  <p class="secao-lead">Do livro à nota em quatro passos. O <a href="tutorial.html">tutorial completo</a> mostra cada tela.</p>
+  <p class="secao-lead">Do livro à nota em quatro passos. A página <a href="como-usar.html">Como usar</a> mostra o caminho de cada tarefa, e o <a href="tutorial.html">tutorial completo</a> mostra cada tela.</p>
   <ol class="passos-portal">
-    <li><span class="n">1</span><h3>Monte com a IA</h3><p>Anexe o Assistente de Provas numa conversa com o Claude, o ChatGPT ou o Gemini. A IA pergunta a turma, o conteúdo e os tipos de questão, lê as fotos do livro e entrega a prova com gabarito.</p></li>
+    <li><span class="n">1</span><h3>Monte com a IA</h3><p>Anexe o Assistente Kauê – Prova numa conversa com o Claude, o ChatGPT ou o Gemini. A IA pergunta a turma, o conteúdo e os tipos de questão, lê as fotos do livro e entrega a prova com gabarito.</p></li>
     <li><span class="n">2</span><h3>Cole no Kauê</h3><p>O app confere a prova, aponta qualquer erro com o número da linha e mostra a prévia com as respostas certas.</p></li>
     <li><span class="n">3</span><h3>Imprima as versões</h3><p>Versões A, B, C e D com alternativas embaralhadas, mais a versão adaptada. Cada uma com cabeçalho da escola, código e gabarito, em PDF ou Word.</p></li>
     <li><span class="n">4</span><h3>Corrija pelo código</h3><p>Digite o código da folha, toque nas respostas do aluno e salve. A nota vai para a planilha da turma, por trimestre ou bimestre.</p></li>
@@ -67,47 +67,60 @@
     <div><h3>Discursivas com apoio</h3><p>Na correção, o Kauê mostra a resposta esperada, as variações que também valem e os critérios de nota cheia e de meio ponto.</p></div>
     <div><h3>Planilha da turma</h3><p>Um aluno por linha, uma avaliação por coluna, uma aba por período e o resumo do ano. Notas de trabalhos e outras avaliações entram à mão.</p></div>
     <div><h3>Excel, PDF e imagem</h3><p>As notas saem em Excel para a secretaria, em PDF para arquivar e em imagem para mandar no grupo, difícil de alterar.</p></div>
-    <div><h3>Agenda e diário</h3><p>Os horários da semana e o planejamento de cada turma, distribuído nas aulas. Feriado ou dia sem aula empurra o resto, e o resumo para o diário sai pronto para copiar. Dá para preencher numa planilha do Excel.</p></div>
+    <div><h3>Agenda e diário</h3><p>Os horários da semana e o planejamento de cada turma, distribuído nas aulas. Feriado ou dia sem aula empurra o resto, e o resumo para o diário sai pronto para copiar. Dá para preencher numa planilha do Excel ou colar o planejamento que a IA montou.</p></div>
+    <div><h3>Aulas prontas</h3><p>Roteiro com os tempos e a fala, apostila com atividades e gabarito, até 3 versões adaptadas e os slides, para apresentar ou baixar em PowerPoint.</p></div>
+    <div><h3>Observações para o conselho</h3><p>Anote o que observou de cada aluno ou da turma, com data e tipo. Na hora do conselho de classe, a ficha sai pronta, com as notas do período. Senha opcional.</p></div>
     <div><h3>Cabeçalho da escola</h3><p>Campos com nome e logo, a faixa pronta da escola com o título por cima, ou um espaço em branco para o papel timbrado.</p></div>
+    <div><h3>Ajuda em cada tela</h3><p>Cada tela tem o seu <b>Como fazer?</b>, com o passo a passo daquela tarefa. O tutorial completo fica dentro do app, mesmo sem internet.</p></div>
     <div><h3>Computador e celular</h3><p>Sem cadastro. Depois de aberto uma vez, monta, imprime, corrige, lança notas e organiza a agenda 100% sem internet. Para usar mais de um aparelho, o Kauê leva um arquivo e junta as notas, com o nome do aparelho e a hora de cada uma.</p></div>
   </div>
 </section>
 
-<section class="secao assistente" id="assistente">
-  <div class="assistente-capa"><img src="img/assistente-capa.webp" alt="Capa do Assistente de Provas Kauê" loading="lazy"></div>
-  <div>
-    <h2>Assistente de Provas</h2>
-    <p>Um arquivo que transforma a IA numa entrevistadora paciente. Ela faz as perguntas em 8 etapas, lê as fotos do material e só escreve a prova depois que você confirma a ficha. Funciona no Claude, no ChatGPT e no Gemini, e serve também para quem ainda não usa o app: a prova sai pronta para colar no Word.</p>
-    <ol class="mini-passos">
-      <li>Abra uma conversa nova na IA.</li>
-      <li>Anexe o PDF e escreva: <i>Siga as instruções do arquivo e comece.</i></li>
-      <li>Responda às perguntas e revise a prova no fim.</li>
-    </ol>
-    <div class="hero-acoes">
-      <a class="botao principal" href="downloads/Assistente-de-Provas-Kaue.pdf" download>Baixar o PDF</a>
-      <a class="botao" href="downloads/assistente-de-provas-kaue.txt" download>Baixar em texto (.txt)</a>
+<section class="secao" id="assistente">
+  <span class="selo-fase">Novo na 1.12</span>
+  <h2>Assistente Kauê</h2>
+  <p class="secao-lead">Um arquivo que transforma a IA numa entrevistadora paciente: ela faz as perguntas em etapas, lê o seu material e só escreve depois que você confirma a ficha. Funciona no Claude, no ChatGPT e no Gemini, também nos planos gratuitos. São três arquivos, um para cada trabalho, para caber no limite das IAs gratuitas.</p>
+  <div class="assistentes">
+    <div class="assistente-card">
+      <img src="img/assistente-prova-capa.webp" alt="Capa do Assistente Kauê – Prova" loading="lazy">
+      <div>
+        <h3>Prova</h3>
+        <p>A prova com gabarito e critérios, a versão adaptada e, no Kauê, figuras e quadrinhos. Serve também para quem não usa o app: a prova sai pronta para o Word.</p>
+        <div class="hero-acoes">
+          <a class="botao principal" href="downloads/Assistente-Kaue-Prova.pdf" download>Baixar o PDF</a>
+          <a class="botao" href="downloads/assistente-kaue-prova.txt" download>Texto (.txt)</a>
+        </div>
+      </div>
     </div>
-    <p class="hero-nota">Uso livre e gratuito, mantendo os créditos.</p>
-  </div>
-</section>
-
-<section class="secao assistente" id="aulas">
-  <div class="assistente-capa"><img src="img/assistente-aulas-capa.webp" alt="Capa do Assistente de Aulas Kauê" loading="lazy"></div>
-  <div>
-    <span class="selo-fase">Novo</span>
-    <h2>Assistente de Aulas</h2>
-    <p>A IA planeja a aula com você: o roteiro com os tempos e a fala do professor, a mini apostila com atividades e gabarito, até 3 versões adaptadas por tipo de apoio e 10 slides. Escolha montar no Kauê, e o app transforma tudo em PDF para imprimir, slides para apresentar e um arquivo do PowerPoint, de graça. A conversa com a IA precisa de internet; depois de colada a aula, o Kauê monta tudo mesmo sem conexão. Sem IA, escreva a aula no formulário do app ou no <a href="downloads/Modelo-de-Aula-Kaue.docx">modelo para o Word</a>, com o resumo para o diário.</p>
-    <ol class="mini-passos">
-      <li>Anexe o PDF numa conversa nova e escreva: <i>Siga as instruções do arquivo e comece.</i></li>
-      <li>Na etapa 6, escolha montar no Kauê.</li>
-      <li>Cole cada parte no app, em Aulas, e confira.</li>
-    </ol>
-    <div class="hero-acoes">
-      <a class="botao principal" href="downloads/Assistente-de-Aulas-Kaue.pdf" download>Baixar o PDF</a>
-      <a class="botao" href="downloads/assistente-de-aulas-kaue.txt" download>Baixar em texto (.txt)</a>
+    <div class="assistente-card">
+      <img src="img/assistente-aula-capa.webp" alt="Capa do Assistente Kauê – Aula" loading="lazy">
+      <div>
+        <h3>Aula</h3>
+        <p>O roteiro com os tempos e a fala, a apostila com atividades, até 3 adaptadas e 10 slides. No Kauê, tudo vira PDF, slides e PowerPoint, de graça.</p>
+        <div class="hero-acoes">
+          <a class="botao principal" href="downloads/Assistente-Kaue-Aula.pdf" download>Baixar o PDF</a>
+          <a class="botao" href="downloads/assistente-kaue-aula.txt" download>Texto (.txt)</a>
+        </div>
+      </div>
     </div>
-    <p class="hero-nota">Uso livre e gratuito, mantendo os créditos.</p>
+    <div class="assistente-card">
+      <img src="img/assistente-planejamento-capa.webp" alt="Capa do Assistente Kauê – Planejamento" loading="lazy">
+      <div>
+        <h3>Planejamento</h3>
+        <p>Os temas e as partes do bimestre, com o número de aulas. Cole na Agenda do Kauê e cada aula ganha a sua data, pulando os feriados.</p>
+        <div class="hero-acoes">
+          <a class="botao principal" href="downloads/Assistente-Kaue-Planejamento.pdf" download>Baixar o PDF</a>
+          <a class="botao" href="downloads/assistente-kaue-planejamento.txt" download>Texto (.txt)</a>
+        </div>
+      </div>
+    </div>
   </div>
+  <ol class="mini-passos">
+    <li>Abra uma conversa nova na IA e anexe o PDF do trabalho que vai fazer.</li>
+    <li>Escreva: <i>Siga as instruções do arquivo e comece.</i></li>
+    <li>Responda às perguntas, revise o resultado e cole no Kauê (ou no Word).</li>
+  </ol>
+  <p class="hero-nota">Um leva ao outro: no fim do planejamento, a IA entrega um resumo para a aula; no fim da aula, um resumo para a prova. Sem IA, monte no formulário do app ou nos <a href="como-usar.html#downloads">modelos para o Word</a>. Uso livre e gratuito, mantendo os créditos.</p>
 </section>
 
 <section class="secao clara" id="futuro">
@@ -133,7 +146,7 @@
 </main>
 <footer class="portal-rodape"><div class="barra">
   <img src="img/logo-gustavo.png" alt="Gustavo Valentino | Educação e Comunicação">
-  <div class="contatos"><span class="slogan">Da prova à nota, num voo só.</span><small>Um projeto de Gustavo Valentino · Kauê 1.11.0, gratuito, em fase de testes</small>
+  <div class="contatos"><span class="slogan">Da prova à nota, num voo só.</span><small>Um projeto de Gustavo Valentino · Kauê 1.12.0, gratuito, em fase de testes</small>
     <a href="mailto:kaueavalia@gmail.com"><b>Kauê</b> kaueavalia@gmail.com</a> · <a href="https://www.instagram.com/kaueavalia/"><b>Instagram</b> @kaueavalia</a><br>
     <a href="https://vejaogustavo.github.io"><b>Site</b> vejaogustavo.github.io</a> · <a href="https://www.instagram.com/vejaogustavo/"><b>Instagram</b> @vejaogustavo</a> · <a href="https://www.youtube.com/@vejaogustavo"><b>YouTube</b> @vejaogustavo</a>
     <small>O Kauê é uma ferramenta de apoio: o conteúdo, as notas e os resultados são de responsabilidade de quem usa. As provas, aulas e notas ficam no seu aparelho. <a href="termos.html">Termos de uso e privacidade</a> · <a href="opiniao.html">Dar opinião</a></small></div>

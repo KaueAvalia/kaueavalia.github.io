@@ -123,8 +123,9 @@ export async function telaTurmaForm(id) {
   });
   const exc = $('#excluir');
   if (exc) exc.addEventListener('click', async () => {
-    if (!confirm(`Excluir a turma ${t.nome}, com todas as notas e correções? Não dá para desfazer. Se quiser guardar, baixe antes o Excel ou uma cópia de segurança.`)) return;
+    if (!confirm(`Excluir a turma ${t.nome}, com todas as notas, correções e observações? Não dá para desfazer. Se quiser guardar, baixe antes o Excel, a ficha do conselho ou uma cópia de segurança.`)) return;
     for (const c of await db.correcoesDaTurma(t.id)) await db.apagar('correcoes', c.id);
+    for (const o of await db.observacoesDaTurma(t.id)) await db.apagar('observacoes', o.id);
     await db.apagar('turmas', t.id); aviso('Turma excluída.'); location.hash = '#/turmas';
   });
 }
@@ -245,6 +246,7 @@ export async function telaTurma(id) {
     ${tabela}
     <div class="acoes">
       <a class="botao" href="#/turma/${t.id}/alunos">Alunos</a>
+      <a class="botao" href="#/turma/${t.id}/observacoes">Observações</a>
       <button class="botao" id="excel">Excel</button>
       <a class="botao" href="#/turma/${t.id}/imprimir">PDF</a>
       <button class="botao" id="imagem">Imagem</button>

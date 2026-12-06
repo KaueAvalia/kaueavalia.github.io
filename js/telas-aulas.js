@@ -1,4 +1,4 @@
-// Kauê — aulas: colar as partes do Assistente de Aulas, conferir, imprimir o roteiro e as apostilas, apresentar os slides
+// Kauê — aulas: colar as partes do Assistente Kauê – Aula, conferir, imprimir o roteiro e as apostilas, apresentar os slides
 import * as db from './db.js';
 import { lerAula, APOIOS, LIMITE_DIARIO } from './formato-aula.js';
 import { partesDoRoteiro, partesDaApostila, slidesHTML, semTituloProf, TEMAS_SLIDES, TEMA_PADRAO, temaDe } from './render-aula.js';
@@ -16,7 +16,7 @@ let urls = [];
 const liberar = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; };
 const urlDe = blob => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-const ASSISTENTE = '../downloads/Assistente-de-Aulas-Kaue.pdf';
+const ASSISTENTE = '../downloads/Assistente-Kaue-Aula.pdf';
 
 async function carregarAula(id) {
   const aula = await db.pegar('aulas', id);
@@ -50,7 +50,7 @@ export async function telaAulas() {
   tela().innerHTML = `
     <section class="cabeca"><h1>Suas aulas</h1><a class="botao principal grande" href="#/aula/nova">+ Nova aula</a></section>
     ${aulas.length ? `<div class="lista">${aulas.map(item).join('')}</div>` : `<div class="cartao vazio"><img src="../img/apple-touch-icon.png" alt="" width="64" height="64">
-      <h2>Nenhuma aula ainda</h2><p>Planeje a aula com o <a href="${ASSISTENTE}">Assistente de Aulas Kauê</a> no Claude, no ChatGPT ou no Gemini e cole as respostas aqui. Sem IA: escreva a aula no formulário ou abra o <a href="#/baixar">modelo do Word</a> preenchido.</p>
+      <h2>Nenhuma aula ainda</h2><p>Planeje a aula com o <a href="${ASSISTENTE}">Assistente Kauê – Aula</a> no Claude, no ChatGPT ou no Gemini e cole as respostas aqui. Sem IA: escreva a aula no formulário ou abra o <a href="#/baixar">modelo do Word</a> preenchido.</p>
       <p class="ajuda">O Kauê monta o roteiro do professor, a apostila da turma, as versões adaptadas, os slides e o resumo para o diário, de graça e sem internet.</p>
       <a class="botao principal" href="#/aula/nova">Montar a primeira aula</a></div>`}`;
 }

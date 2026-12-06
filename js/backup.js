@@ -1,5 +1,5 @@
 // Kauê — backup em arquivo: guarda tudo, leva uma prova ou uma turma para outro aparelho e junta na volta
-import { todos, pegar, guardar, apagar, arquivosDe, correcoesDaTurma } from './db.js';
+import { todos, pegar, guardar, apagar, arquivosDe, correcoesDaTurma, observacoesDaTurma } from './db.js';
 import { blobParaBase64, base64ParaBlob } from './util.js';
 import { carimbo, aparelho, descreverCarimbo, dataHora } from './aparelho.js';
 import { decidir, juntarTurmas, juntarCorrecoes, quando } from './juntar.js';
@@ -7,6 +7,7 @@ import { decidir, juntarTurmas, juntarCorrecoes, quando } from './juntar.js';
 const FORMATO = 'kaue-backup';
 // o que é deste aparelho e nunca vem de outro: o nome dele e a data do último backup feito aqui
 const CONFIG_LOCAL = ['aparelho', 'ultimoBackup'];
+const CONFIG_OBSERVACOES = ['observacoes-protecao', 'observacoes-protecao-outras'];
 
 async function arquivosParaJson(lista) {
   const out = [];
@@ -23,10 +24,15 @@ async function cabecalho(tipo) {
 }
 
 export async function backupCompleto() {
-  const [provas, escolas, arquivos, config, turmas, correcoes, aulas, agenda] = await Promise.all([todos('provas'), todos('escolas'), todos('arquivos'),
-    todos('config'), todos('turmas'), todos('correcoes'), todos('aulas'), todos('agenda')]);
+  const [provas, escolas, arquivos, config, turmas, correcoes, aulas, agenda, observacoes] = await Promise.all([todos('provas'), todos('escolas'), todos('arquivos'),
+    todos('config'), todos('turmas'), todos('correcoes'), todos('aulas'), todos('agenda'), todos('observacoes')]);
   return { ...await cabecalho('completo'), provas, escolas, config: config.filter(c => !CONFIG_LOCAL.includes(c.chave) && !String(c.chave).startsWith('rascunho:')), turmas, correcoes, aulas,
-    agenda, arquivos: await arquivosParaJson(arquivos) };
+    agenda, observacoes, arquivos: await arquivosParaJson(arquivos) };
+}
+
+// a senha das Observações vai junto (trancada): sem ela, as observações cifradas não abririam no outro aparelho
+async function configDasObservacoes() {
+  return (await Promise.all(CONFIG_OBSERVACOES.map(k => pegar('config', k)))).filter(Boolean);
 }
 
 // a agenda inteira (horários, planejamento, dias sem aula e registros), para levar a outro aparelho; sem as aulas ligadas a ela
@@ -56,7 +62,8 @@ export async function backupDaTurma(turmaId) {
   const provas = (await Promise.all(ids.map(id => pegar('provas', id)))).filter(Boolean);
   const idsEscolas = [...new Set([turma.escolaId, ...provas.map(p => p.escolaId)].filter(Boolean))];
   const escolas = (await Promise.all(idsEscolas.map(id => pegar('escolas', id)))).filter(Boolean);
-  return { ...await cabecalho('turma'), provas, escolas, turmas: [turma], correcoes: await correcoesDaTurma(turmaId), config: [], arquivos: [] };
+  return { ...await cabecalho('turma'), provas, escolas, turmas: [turma], correcoes: await correcoesDaTurma(turmaId), observacoes: await observacoesDaTurma(turmaId),
+    config: await configDasObservacoes(), arquivos: [] };
 }
 
 export function lerBackup(texto) {
@@ -73,7 +80,8 @@ export async function restaurar(dados, { simular = false } = {}) {
   const gravar = (loja, obj) => (simular ? null : guardar(loja, obj));
   const r = { origem: dados.origem || null, exportadoEm: dados.exportadoEm, tipo: dados.tipo, conflitos: [],
     provas: { novas: [], atualizadas: [], mantidas: [], iguais: [] }, escolas: { novas: [], atualizadas: [], mantidas: [], iguais: [] },
-    aulas: { novas: [], atualizadas: [], mantidas: [], iguais: [] }, turmas: [], agenda: { novos: 0, atualizados: 0, mantidos: 0, iguais: 0 } };
+    aulas: { novas: [], atualizadas: [], mantidas: [], iguais: [] }, turmas: [], agenda: { novos: 0, atualizados: 0, mantidos: 0, iguais: 0 },
+    observacoes: { novas: 0, atualizadas: 0, mantidas: 0, iguais: 0 } };
   const destino = { nova: 'novas', vindo: 'atualizadas', local: 'mantidas', igual: 'iguais' };
   const donosVindos = new Set();
 
@@ -144,10 +152,34 @@ export async function restaurar(dados, { simular = false } = {}) {
   }
   r.imagens = imagens;
 
-  // configurações: só o nome do professor, e só se ainda não houver aqui
+  // observações: uma por uma, fica a alteração mais recente (apagar também vale, para não voltar)
+  for (const o of dados.observacoes || []) {
+    if (!o || !o.id) continue;
+    const local = await pegar('observacoes', o.id);
+    const a = quando(local && local.alterado), b = quando(o.alterado);
+    const d = !local ? 'nova' : a && b && a === b ? 'igual' : b >= a ? 'vindo' : 'local';
+    if (!(d === 'nova' && o.apagado)) r.observacoes[{ nova: 'novas', vindo: 'atualizadas', local: 'mantidas', igual: 'iguais' }[d]]++;
+    if (d === 'nova' || d === 'vindo') await gravar('observacoes', o);
+  }
+
+  // configurações: o nome do professor (só se ainda não houver aqui) e a senha das Observações.
+  // A senha de lá vale aqui se este aparelho não tem senha; se tem outra, fica guardada para abrir as observações de lá
+  // (com a mesma senha ou o código de lá), que passam para a senha daqui na hora de abrir.
+  const protecaoAqui = await pegar('config', 'observacoes-protecao');
   for (const c of dados.config || []) {
-    if (c.chave !== 'professor' || CONFIG_LOCAL.includes(c.chave)) continue;
-    if (!(await pegar('config', 'professor'))) await gravar('config', c);
+    if (c.chave === 'professor') { if (!(await pegar('config', 'professor'))) await gravar('config', c); continue; }
+    if (c.chave === 'observacoes-protecao' && c.valor) {
+      if (!protecaoAqui) await gravar('config', c);
+      else if (protecaoAqui.valor.id !== c.valor.id) await guardarOutra(c.valor);
+      continue;
+    }
+    if (c.chave === 'observacoes-protecao-outras' && Array.isArray(c.valor)) for (const v of c.valor) if (!protecaoAqui || protecaoAqui.valor.id !== v.id) await guardarOutra(v);
+  }
+  async function guardarOutra(v) {
+    if (simular) return;
+    const atual = await pegar('config', 'observacoes-protecao-outras');
+    const lista = atual ? atual.valor : [];
+    if (!lista.some(x => x.id === v.id)) await guardar('config', { chave: 'observacoes-protecao-outras', valor: [...lista, v] });
   }
   return r;
 }
@@ -196,6 +228,12 @@ export async function resumoEmLinhas(r) {
   if (ag.mantidos) pg.push(`${ag.mantidos} sem mudança (o daqui é mais recente)`);
   if (pg.length) linhas.push({ tipo: 'item', texto: `Agenda (horários, planejamento, dias sem aula e registros): ${pg.join(', ')}.` });
   else if (ag.iguais) linhas.push({ tipo: 'item', texto: 'Agenda: já igual aqui.' });
+  const ob = r.observacoes || {};
+  const po = [];
+  if (ob.novas) po.push(plural(ob.novas, 'nova', 'novas'));
+  if (ob.atualizadas) po.push(`${plural(ob.atualizadas, 'atualizada', 'atualizadas')} (a do arquivo é mais recente)`);
+  if (ob.mantidas) po.push(`${ob.mantidas} sem mudança (a daqui é mais recente)`);
+  if (po.length) linhas.push({ tipo: 'item', texto: `Observações: ${po.join(', ')}. Se vieram com senha, abrem com a senha delas.` });
   const e = r.escolas;
   if (e.novas.length || e.atualizadas.length) linhas.push({ tipo: 'item', texto: `Escolas: ${[e.novas.length && plural(e.novas.length, 'nova', 'novas'), e.atualizadas.length && plural(e.atualizadas.length, 'atualizada', 'atualizadas')].filter(Boolean).join(', ')}.` });
   if (r.imagens) linhas.push({ tipo: 'item', texto: `${plural(r.imagens, 'imagem', 'imagens')} de prova, de aula ou de cabeçalho.` });
