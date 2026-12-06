@@ -112,6 +112,8 @@ const TURMA = {
   'Laís': { papel: 'aluna', grupo: 'aluno', idade: 'aluno', pele: PELE.branca[1], cabelo: '#C9562C', estilo: 'longoLado', roupa: '#3E8F84', oculos: true, sardas: true },
   'Cléo': { papel: 'aluna, criança', grupo: 'aluno', idade: 'crianca', pele: PELE.indigena, cabelo: '#15110F', estilo: 'longoFranja', roupa: U },
   Olga: { papel: 'aluna, adolescente', grupo: 'aluno', idade: 'adolescente', pele: PELE.branca[2], cabelo: '#15110F', estilo: 'rabo', roupa: '#8E77B5' },
+  Noah: { papel: 'aluno, adolescente', grupo: 'aluno', idade: 'adolescente', pele: PELE.branca[3], cabelo: '#6B5444', estilo: 'raspado', roupa: '#D9822B' },
+  Malu: { papel: 'aluna, adolescente', grupo: 'aluno', idade: 'adolescente', pele: PELE.branca[0], cabelo: '#E8C46A', estilo: 'chanel', roupa: '#E58FA6' },
 };
 const escura = p => parseInt(p.pele.slice(1, 3), 16) < 0xB0;
 const nuvem = (pts, cor, borda = true) => {
@@ -147,6 +149,8 @@ function cabeloAtras(p) {
     }
     case 'longoLado': case 'longoFranja': case 'longoLiso': return LONGO_ATRAS(c);
     case 'rabo': return `<path d="M128 46 C172 34 194 92 180 146 C175 166 160 176 150 166 C166 126 164 84 130 66 Z" fill="${c}" ${S}/>`;
+    // chanel: corte reto na altura do queixo
+    case 'chanel': return `<path d="M42 100 C36 58 64 30 100 30 C136 30 164 58 158 100 C160 118 160 134 160 148 Q146 154 132 150 L132 128 L68 128 L68 150 Q54 154 40 148 C40 134 40 118 42 100 Z" fill="${c}" ${S}/>`;
     default: return '';
   }
 }
@@ -164,6 +168,13 @@ function cabeloFrente(p) {
     case 'longoFranja': return `<path d="M43 100 C40 56 66 36 100 36 C134 36 160 56 157 100 L150 100 C150 88 148 82 145 77 L55 77 C52 82 50 88 50 100 Z" fill="${c}" ${S}/>`;
     case 'rabo': return `<path d="M44 102 C40 56 66 35 100 35 C134 35 160 56 156 102 C152 80 138 62 118 58 C96 55 72 64 58 80 C52 87 47 94 44 102 Z" fill="${c}" ${S}/>
       <rect x="130" y="44" width="16" height="22" rx="6" fill="${U}" stroke="${J}" stroke-width="4" transform="rotate(-28 138 55)"/>`;
+    // raspado: cabelo bem curtinho, colado na cabeça, com a pele aparecendo
+    case 'raspado': return `<path d="M45 94 C42 56 66 40 100 40 C134 40 158 56 155 94 C150 76 132 66 100 66 C68 66 50 76 45 94 Z" fill="${c}" fill-opacity=".8"/>
+      <path d="M45 94 C42 56 66 40 100 40 C134 40 158 56 155 94" fill="none" ${S}/>
+      <path d="M56 66 l2 -2 M70 56 l2 -2 M86 50 l2 -2 M104 49 l2 -2 M120 53 l2 -2 M136 60 l2 -2 M148 72 l2 -2 M64 74 l2 -2 M96 58 l2 -2 M128 64 l2 -2" stroke="${J}" stroke-width="2" stroke-linecap="round" opacity=".35"/>`;
+    case 'chanel': return `<path d="M44 102 C42 56 68 36 100 36 C132 36 158 56 156 102 C150 78 132 62 112 58 C100 72 76 80 56 82 C51 88 47 94 44 102 Z" fill="${c}" ${S}/>
+      <path d="M104 44 Q96 56 82 64 M124 52 Q134 62 144 80" fill="none" stroke="#C9A24A" stroke-width="3" stroke-linecap="round"/>
+      <rect x="130" y="62" width="16" height="7" rx="3" fill="${U}" stroke="${J}" stroke-width="3" transform="rotate(30 138 65)"/>`;
     case 'calvo': return `<path d="M45 96 C43 80 48 70 56 64 C54 78 56 92 62 106 C54 108 48 104 45 96 Z M155 96 C157 80 152 70 144 64 C146 78 144 92 138 106 C146 108 152 104 155 96 Z" fill="${c}" ${S}/>
       <path d="M70 54 Q84 44 98 43" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".65"/>`;
     default: return '';
@@ -1049,6 +1060,292 @@ Object.assign(PICTOS, {
     <text x="60" y="60" text-anchor="middle" font-family="Atkinson Hyperlegible Next" font-weight="700" font-size="28" fill="${AZUL}">Hello!</text>`,
 });
 
+// ===== pictos-lote6.js =====
+// Kauê · Apoio visual · lote 6 (06/12/2026): comandos, rotina, materiais, família, legenda, emoções, cores, natureza,
+// semana, mês e ano, disciplinas do ensino médio. Ciências ganha um microscópio; o frasco vai para Química.
+const VIDRO = '#E6F0F6', CINZA_CL = '#C9D0D6', AREIA_ESC = '#E2B86E', ONDA = '#5FA8D3', ONDA_ESC = '#3D7FB0';
+const txt6 = (x, y, t, tam, cor = J, peso = 700) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Atkinson Hyperlegible Next" font-weight="${peso}" font-size="${tam}" fill="${cor}">${t}</text>`;
+const lampada = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">
+  ${[-60, -30, 0, 30, 60].map(a => `<path transform="rotate(${a})" d="M0 -27 V-34" stroke="${LARANJA}" stroke-width="4" stroke-linecap="round"/>`).join('')}
+  <path d="M-14 6 C-24 -4 -22 -22 0 -22 C22 -22 24 -4 14 6 C10 10 9 13 9 16 H-9 C-9 13 -10 10 -14 6 Z" fill="${AMARELO}" ${S}/>
+  <rect x="-9" y="16" width="18" height="10" rx="3" fill="${CINZA_CL}" stroke="${J}" stroke-width="4"/>
+  <path d="M-5 -8 Q0 -14 5 -8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/></g>`;
+// marcador (canetinha) de pé, com a ponta para cima
+const canetinha = (x, y, ang, cor) => `<g transform="translate(${x} ${y}) rotate(${ang})">
+  <path d="M-4 -46 L4 -46 L6 -38 H-6 Z" fill="${cor}" stroke="${J}" stroke-width="3.5" stroke-linejoin="round"/>
+  <rect x="-9" y="-38" width="18" height="10" rx="2" fill="#fff" stroke="${J}" stroke-width="4"/>
+  <rect x="-9" y="-28" width="18" height="52" rx="4" fill="#fff" stroke="${J}" stroke-width="4.5"/>
+  <rect x="-9" y="-8" width="18" height="14" fill="${cor}" stroke="${J}" stroke-width="3"/>
+  <rect x="-10" y="22" width="20" height="16" rx="5" fill="${cor}" stroke="${J}" stroke-width="4.5"/></g>`;
+// paisagem num quadro: céu, chão e o que vier por cima
+const onda = (y, cor, amp = 6) => `<path d="M0 ${y} Q10 ${y - amp} 20 ${y} T40 ${y} T60 ${y} T80 ${y} T100 ${y} T120 ${y} V120 H0 Z" fill="${cor}"/>`;
+const pinheiro = (x, y, s = 1, cor = VERDE) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-4" y="30" width="8" height="14" fill="${MARROM}" stroke="${J}" stroke-width="4"/>
+  <path d="M0 -34 L18 -6 H10 L22 14 H12 L26 34 H-26 L-12 14 H-22 L-10 -6 H-18 Z" fill="${cor}" stroke="${J}" stroke-width="4.5" stroke-linejoin="round"/></g>`;
+const copa = (x, y, r, cor = VERDE) => `<rect x="${x - 4}" y="${y + r - 6}" width="8" height="${r}" fill="${MARROM}" stroke="${J}" stroke-width="4"/><circle cx="${x}" cy="${y}" r="${r}" fill="${cor}" stroke="${J}" stroke-width="4.5"/>`;
+const bateria = (x, y) => `<rect x="${x}" y="${y}" width="30" height="16" rx="3" fill="#fff" stroke="${J}" stroke-width="3.5"/><rect x="${x + 30}" y="${y + 5}" width="4" height="6" rx="1" fill="${J}"/><rect x="${x + 4}" y="${y + 4}" width="6" height="8" rx="1" fill="#D6362B"/>`;
+const gota = (x, y, s = 1) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 -9 Q-7 2 0 6 Q7 2 0 -9 Z" fill="#9CC7E0" stroke="${J}" stroke-width="2.6" stroke-linejoin="round"/>`;
+// criança sozinha, para primo e prima (cabeça em 0..24)
+const crianca1 = o => pessoaG(60, 26, 0.95, o);
+
+const QUIMICA_FRASCO = PICTOS['Ciências'];
+
+Object.assign(PICTOS, {
+  // ---------- comandos ----------
+  contorne: `<path d="M60 102 C20 76 12 52 26 36 C38 22 56 28 60 42 C64 28 82 22 94 36 C108 52 100 76 60 102 Z" fill="${P}"/>
+    <path d="M60 102 C20 76 12 52 26 36 C38 22 56 28 60 42 C64 28 82 22 94 36 C108 52 100 76 60 102 Z" fill="none" stroke="${C}" stroke-width="3.5" stroke-dasharray="6 6" stroke-linecap="round"/>
+    <path d="M60 102 C20 76 12 52 26 36 C38 22 56 28 60 42" fill="none" stroke="${U}" stroke-width="7" stroke-linecap="round"/>
+    ${lapisDiag(60, 42, -48, 0.42)}`,
+  apresente: `<path d="M66 108 L78 66 M104 108 L92 66 M85 66 V108" stroke="${J}" stroke-width="5" stroke-linecap="round"/>
+    <rect x="56" y="12" width="58" height="56" rx="4" fill="#fff" ${S}/>
+    <rect x="66" y="42" width="10" height="18" fill="${AZUL}" stroke="${J}" stroke-width="3"/><rect x="80" y="32" width="10" height="28" fill="${U}" stroke="${J}" stroke-width="3"/><rect x="94" y="22" width="10" height="38" fill="${VERDE}" stroke="${J}" stroke-width="3"/>
+    ${pessoaF(28, 26, 0.92, { roupa: '#8E77B5', braco: 'cima' })}`,
+  explique: `<path d="M44 14 H104 Q114 14 114 24 V64 Q114 74 104 74 H66 L50 92 L52 74 H44 Q34 74 34 64 V24 Q34 14 44 14 Z" fill="#fff" ${S}/>
+    ${lampada(74, 46, 0.95)}
+    <circle cx="28" cy="92" r="22" fill="${PELE_NEUTRA}" ${S}/>
+    <path d="M6 90 C4 70 18 64 28 64 C40 64 52 70 50 90 C44 78 36 74 28 74 C20 74 12 78 6 90 Z" fill="${J}" ${S}/>
+    <circle cx="24" cy="93" r="3.2" fill="${J}"/><circle cx="37" cy="93" r="3.2" fill="${J}"/>
+    <path d="M25 102 Q31 108 38 102 Z" fill="#8E3A2C" stroke="${J}" stroke-width="3" stroke-linejoin="round"/>`,
+  compare: `<path d="M60 26 V100 M40 106 H80" stroke="${J}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M18 36 H102" stroke="${J}" stroke-width="6" stroke-linecap="round"/><circle cx="60" cy="26" r="7" fill="${U}" ${S}/>
+    <path d="M24 36 L10 70 M24 36 L38 70 M96 36 L82 70 M96 36 L110 70" stroke="${J}" stroke-width="3" opacity=".6"/>
+    <path d="M6 70 H42 Q38 82 24 82 Q10 82 6 70 Z" fill="${CINZA_CL}" stroke="${J}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M78 70 H114 Q110 82 96 82 Q82 82 78 70 Z" fill="${CINZA_CL}" stroke="${J}" stroke-width="4.5" stroke-linejoin="round"/>
+    <circle cx="24" cy="58" r="11" fill="${UC}" stroke="${J}" stroke-width="4"/>
+    <rect x="86" y="50" width="20" height="20" rx="3" fill="#A9CDB9" stroke="${J}" stroke-width="4"/>`,
+
+  // ---------- rotina da sala ----------
+  'vá para a diretoria': `<rect x="56" y="26" width="52" height="84" rx="3" fill="${MADEIRA}" ${S}/>
+    <rect x="64" y="36" width="36" height="28" rx="2" fill="none" stroke="#8B5A3C" stroke-width="3"/><rect x="64" y="70" width="36" height="30" rx="2" fill="none" stroke="#8B5A3C" stroke-width="3"/>
+    <circle cx="98" cy="68" r="4" fill="${P}" stroke="${J}" stroke-width="2.5"/>
+    <rect x="52" y="6" width="60" height="16" rx="4" fill="#fff" stroke="${J}" stroke-width="4"/>${txt6(82, 18.5, 'DIREÇÃO', 11)}
+    ${seta('M6 78 H46')}${seta('M36 68 L47 78 L36 88')}`,
+  'volte para a sala': `<rect x="10" y="28" width="52" height="82" rx="3" fill="${CEU}" ${S}/>
+    <path d="M62 28 L80 36 V104 L62 110 Z" fill="${M}" ${S}/>
+    <rect x="12" y="6" width="48" height="18" rx="3" fill="${M}" stroke="${J}" stroke-width="4"/>${txt6(36, 19.5, 'A B C', 11, P)}
+    ${seta('M108 104 V62 Q108 46 92 46 H40')}${seta('M51 35 L39 46 L51 57')}`,
+  'vá para a quadra': `<rect x="34" y="16" width="80" height="90" rx="4" fill="#4E9A6A" ${S}/>
+    <path d="M40 61 H108 M74 22 V100" stroke="#fff" stroke-width="3"/><circle cx="74" cy="61" r="12" fill="none" stroke="#fff" stroke-width="3"/>
+    <path d="M58 22 V34 H90 V22 M58 100 V88 H90 V100" fill="none" stroke="#fff" stroke-width="3"/>
+    <circle cx="92" cy="80" r="10" fill="${LARANJA}" stroke="${J}" stroke-width="4"/><path d="M82 80 H102 M92 70 V90" stroke="${J}" stroke-width="2"/>
+    ${seta('M4 61 H30')}${seta('M21 51 L31 61 L21 71')}`,
+  'pegue o material': mochila(`<ellipse cx="60" cy="44" rx="20" ry="5" fill="${J}"/>`)
+    + `<g transform="translate(60 12) rotate(90)">${lapisH(0, 0, 0.5)}</g>` + seta('M90 30 V6') + seta('M83 13 L90 5 L97 13'),
+
+  // ---------- escola e materiais ----------
+  estojo: `${lapisDiag(24, 14, 62, 0.46)}<g transform="translate(46 8) rotate(78) scale(0.46)">${lapisH(0, 0, 1, AZUL).replace(/^<g transform="translate\(0 0\) scale\(1\)">/, '<g>')}</g>
+    <path d="M8 54 Q8 44 18 44 H102 Q112 44 112 54 V90 Q112 102 100 102 H20 Q8 102 8 90 Z" fill="${M}" ${S}/>
+    <path d="M14 56 H104" stroke="${J}" stroke-width="3" stroke-dasharray="3 3"/><path d="M14 56 H104" stroke="${CINZA_CL}" stroke-width="1.5"/>
+    <path d="M104 56 L110 70" stroke="${J}" stroke-width="4" stroke-linecap="round"/><rect x="104" y="66" width="10" height="14" rx="3" fill="${CINZA_CL}" stroke="${J}" stroke-width="3"/>
+    <rect x="36" y="70" width="48" height="20" rx="5" fill="${P}" stroke="${J}" stroke-width="3.5"/><path d="M44 80 H76" stroke="${C}" stroke-width="3" stroke-linecap="round"/>`,
+  canetinhas: canetinha(24, 64, -14, '#D6362B') + canetinha(48, 60, -5, AZUL) + canetinha(72, 60, 5, VERDE) + canetinha(96, 64, 14, ROXO),
+
+  // ---------- pessoas e família ----------
+  tio: comCrianca({ roupa: LARANJA, pele: '#C99A72', cabelo: '#2A1D17' }, { roupa: VERDE, pele: '#C99A72' })
+    + `<path d="M30 21 C30 9 36 7 44 7 C52 7 58 9 58 21 Z" fill="${AZUL}" stroke="${J}" stroke-width="3.5" stroke-linejoin="round"/><path d="M55 20 H69" stroke="${J}" stroke-width="4.5" stroke-linecap="round"/>`,
+  tia: comCrianca({ estilo: 'longo', roupa: VERDE, pele: '#9B6443', cabelo: '#1E1714', oculos: true }, { roupa: AZUL, pele: '#9B6443', estilo: 'longo', cabelo: '#1E1714' }),
+  primo: crianca1({ roupa: AZUL, pele: '#F1C7A5', cabelo: '#8B5A3C', bD: 'M12 32 L24 10' })
+    + `<path d="M47 32 C47 20 53 18 60 18 C67 18 73 20 73 32 Z" fill="${U}" stroke="${J}" stroke-width="3.5" stroke-linejoin="round"/><path d="M70 31 H83" stroke="${J}" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="83" cy="35" r="5.5" fill="#F1C7A5" stroke="${J}" stroke-width="3.5"/>`,
+  prima: crianca1({ estilo: 'longo', roupa: ROSA, pele: '#C2704A', cabelo: '#15110F', bE: 'M-12 32 L-24 10' })
+    + `<path d="M64 22 L74 16 L74 28 Z M64 22 L54 16 L54 28 Z" fill="${U}" stroke="${J}" stroke-width="3" stroke-linejoin="round" transform="translate(12 6)"/>
+    <circle cx="37" cy="35" r="5.5" fill="#C2704A" stroke="${J}" stroke-width="3.5"/>`,
+
+  // ---------- acessibilidade ----------
+  legenda: `<rect x="8" y="14" width="104" height="76" rx="8" fill="${J}" ${S}/>
+    <rect x="15" y="21" width="90" height="62" rx="3" fill="${CEU}"/>
+    <circle cx="60" cy="42" r="12" fill="${PELE_NEUTRA}" stroke="${J}" stroke-width="3.5"/><path d="M38 72 C38 58 48 54 60 54 C72 54 82 58 82 72 Z" fill="${M}" stroke="${J}" stroke-width="3.5"/>
+    <rect x="22" y="64" width="76" height="16" rx="3" fill="${J}" opacity=".9"/><path d="M28 72 H66 M72 72 H92" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M44 90 L40 104 H80 L76 90" fill="${C}" stroke="${J}" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="80" y="94" width="34" height="22" rx="5" fill="#fff" stroke="${J}" stroke-width="4"/>${txt6(97, 110, 'CC', 14)}`,
+
+  // ---------- emoções ----------
+  enjoado: `<circle cx="60" cy="60" r="46" fill="#BFD9A8" ${S}/><path d="M18 74 Q60 112 102 74 Q100 100 60 106 Q20 100 18 74 Z" fill="#8FBF7A" opacity=".7"/>
+    <circle cx="60" cy="60" r="46" fill="none" ${S}/>
+    ${tr('M34 50 Q42 56 50 50 M70 50 Q78 56 86 50')}${tr('M34 40 L50 44 M70 44 L86 40', 4)}
+    ${tr('M42 84 Q47 78 52 84 Q57 90 62 84 Q67 78 72 84 Q76 89 78 85', 4)}
+    ${gota(92, 34, 1.1)}`,
+  envergonhado: rostoBase + tr('M34 40 Q42 34 50 38 M70 38 Q78 34 86 40', 4)
+    + olhoP(44, 58, 5) + olhoP(76, 58, 5)
+    + `<ellipse cx="34" cy="72" rx="12" ry="7" fill="${UC}" opacity=".6"/><ellipse cx="86" cy="72" rx="12" ry="7" fill="${UC}" opacity=".6"/>`
+    + tr('M28 68 l-4 8 M36 68 l-4 8 M84 68 l-4 8 M92 68 l-4 8', 2.6)
+    + tr('M50 86 Q55 82 60 86 Q65 90 70 86', 4),
+  ansioso: rostoBase + tr('M34 42 L50 36 M70 36 L86 42', 4.5)
+    + olhoP(44, 54, 6.5) + olhoP(76, 54, 6.5)
+    + `<rect x="42" y="78" width="36" height="14" rx="5" fill="#fff" stroke="${J}" stroke-width="4"/><path d="M51 78 V92 M60 78 V92 M69 78 V92" stroke="${J}" stroke-width="2.5"/>`
+    + gota(18, 40, 1.1) + tr('M106 46 Q112 52 106 58 M112 40 Q120 52 112 64', 3.5),
+  esgotado: rostoBase
+    + `<path d="M34 50 H52 Q52 57 43 57 Q34 57 34 50 Z M68 50 H86 Q86 57 77 57 Q68 57 68 50 Z" fill="${J}"/>`
+    + tr('M32 46 H54 M66 46 H88', 4)
+    + `<ellipse cx="60" cy="84" rx="12" ry="10" fill="#8E3A2C" stroke="${J}" stroke-width="4"/><path d="M52 88 Q60 100 68 88 Z" fill="#E98A80" stroke="${J}" stroke-width="2.5"/>`
+    + gota(20, 40) + gota(100, 52) + gota(16, 62, 0.8) + bateria(78, 8),
+
+  // ---------- cores ----------
+  cinza: mancha('#9AA0A6'),
+  grafite: mancha('#4A4F55'),
+
+  // ---------- natureza e clima ----------
+  mar: cena(CEU, `${solzinho(92, 28, 10)}${onda(56, '#8CC4E6', 5)}${onda(72, ONDA, 6)}${onda(90, ONDA_ESC, 7)}
+    <path d="M14 70 q6 -5 12 0 M54 68 q6 -5 12 0 M30 88 q6 -5 12 0 M76 86 q6 -5 12 0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M30 50 q5 -6 10 0 q5 -6 10 0" fill="none" stroke="${J}" stroke-width="3" stroke-linecap="round"/>`),
+  montanha: cena(CEU, `${solzinho(96, 26, 9)}
+    <path d="M60 112 L84 50 L112 100 V112 Z" fill="#6E8F6A" ${S}/><path d="M76 70 L84 50 L92 66 L86 62 L82 68 Z" fill="#fff" stroke="${J}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M2 112 L44 26 L90 112 Z" fill="#8A9AA6" ${S}/><path d="M32 50 L44 26 L56 50 L50 46 L44 54 L38 46 Z" fill="#fff" stroke="${J}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M8 112 H112 V100 Q60 92 8 102 Z" fill="${VERDE_CL}" stroke="${J}" stroke-width="4"/>`),
+  raio: `${f('M28 62 C8 62 8 34 28 34 C28 14 56 6 68 22 C78 10 106 16 104 36 C118 38 118 62 102 62 Z', '#7D858C')}
+    <path d="M38 50 Q60 56 84 50" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35"/>
+    ${f('M62 60 L44 88 H58 L48 114 L80 78 H64 L76 60 Z', AMARELO)}`,
+  neve: `${f('M28 58 C8 58 8 30 28 30 C28 10 56 2 68 18 C78 6 106 12 104 32 C118 34 118 58 102 58 Z', '#fff')}
+    ${floco(30, 76, 10)}${floco(62, 86, 11)}${floco(94, 74, 10)}
+    <path d="M6 112 Q30 100 60 106 T114 104 V114 H6 Z" fill="#fff" stroke="${J}" stroke-width="4.5" stroke-linejoin="round"/>`,
+  ilha: cena(CEU, `${onda(74, ONDA, 5)}
+    <path d="M18 86 Q60 56 102 86 Z" fill="${AREIA}" ${S}/>
+    <path d="M58 82 Q54 56 64 34" fill="none" stroke="${MARROM}" stroke-width="7" stroke-linecap="round"/><path d="M58 82 Q54 56 64 34" fill="none" stroke="${J}" stroke-width="2" stroke-linecap="round" opacity=".4"/>
+    ${[[-150, 1.1], [-110, 1], [-60, 1.1], [-20, 1]].map(([a, s]) => `<path transform="translate(64 34) rotate(${a}) scale(${s})" d="M0 0 Q16 -12 30 0 Q16 6 0 0 Z" fill="${VERDE}" stroke="${J}" stroke-width="3.5" stroke-linejoin="round"/>`).join('')}
+    <path d="M14 98 q6 -5 12 0 M84 100 q6 -5 12 0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`),
+  floresta: `<path d="M4 108 H116" stroke="${J}" stroke-width="5" stroke-linecap="round"/>
+    ${pinheiro(22, 64, 1, '#2E7D4F')}${copa(96, 54, 20, VERDE)}${pinheiro(58, 56, 1.25, VERDE)}${copa(86, 82, 14, VERDE_CL)}${pinheiro(32, 86, 0.6, VERDE_CL)}`,
+  deserto: cena(CEU_TARDE, `${solzinho(30, 30, 12)}
+    <path d="M8 84 Q40 64 72 80 T120 76 V112 H8 Z" fill="${AREIA_ESC}" stroke="${J}" stroke-width="4"/>
+    <path d="M8 98 Q46 86 84 98 T120 96 V112 H8 Z" fill="${AREIA}" stroke="${J}" stroke-width="4"/>
+    <path d="M84 96 V40 Q84 32 90 32 Q96 32 96 40 V96 Z M84 70 H76 Q70 70 70 62 V52 Q70 47 74 47 Q78 47 78 52 V60 H84 M96 62 H102 V48 Q102 43 106 43 Q110 43 110 48 V64 Q110 72 102 72 H96" fill="${VERDE}" stroke="${J}" stroke-width="4" stroke-linejoin="round"/>`),
+  lago: cena(VERDE_CL, `<ellipse cx="60" cy="72" rx="46" ry="26" fill="#9CC7E0" stroke="${J}" stroke-width="4.5"/>
+    <path d="M38 70 q6 -5 12 0 M64 80 q6 -5 12 0 M70 62 q6 -5 12 0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M14 66 V40 M20 70 V32 M26 68 V46" stroke="${VERDE}" stroke-width="4" stroke-linecap="round"/><rect x="17" y="30" width="6" height="14" rx="3" fill="${MARROM}" stroke="${J}" stroke-width="2.5"/>
+    ${copa(96, 30, 14, VERDE)}`),
+
+  // ---------- horas e dias ----------
+  semana: `<rect x="6" y="28" width="108" height="58" rx="8" fill="#fff" ${S}/>
+    <path d="M8 46 V36 Q8 30 14 30 H106 Q112 30 112 36 V46 Z" fill="${U}"/><path d="M6 46 H114" stroke="${J}" stroke-width="5"/>
+    ${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => `<rect x="${11.5 + i * 14.4}" y="53" width="12.5" height="26" rx="3" fill="${i === 0 || i === 6 ? '#EFE9DB' : '#F7E2DA'}" stroke="${J}" stroke-width="2.5"/>${txt6(17.75 + i * 14.4, 71, d, 12)}`).join('')}
+    <path d="M12 96 V102 H109 V96" fill="none" stroke="${U}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+  'mês': `<rect x="14" y="16" width="92" height="94" rx="8" fill="#fff" ${S}/>
+    <path d="M16 40 V26 Q16 18 24 18 H96 Q104 18 104 26 V40 Z" fill="${U}"/><path d="M14 40 H106" stroke="${J}" stroke-width="5"/>
+    <rect x="32" y="6" width="8" height="20" rx="4" fill="${J}"/><rect x="80" y="6" width="8" height="20" rx="4" fill="${J}"/>
+    <rect x="21" y="47" width="78" height="56" rx="5" fill="#FFF1EC" stroke="${U}" stroke-width="4"/>
+    ${[0, 1, 2, 3, 4].flatMap(r => [0, 1, 2, 3, 4, 5, 6].map(c => r === 4 && c > 2 ? '' : `<rect x="${26 + c * 10}" y="${52 + r * 10}" width="7" height="6" rx="1.5" fill="${U}" opacity=".75"/>`)).join('')}`,
+  ano: [0, 1, 2].flatMap(r => [0, 1, 2, 3].map(c => {
+    const x = 8 + c * 27, y = 12 + r * 33;
+    return `<rect x="${x}" y="${y}" width="23" height="29" rx="3" fill="#fff" stroke="${J}" stroke-width="3.5"/><rect x="${x + 1.5}" y="${y + 1.5}" width="20" height="7" rx="1.5" fill="${U}"/>`
+      + [0, 1, 2].map(k => `<path d="M${x + 5} ${y + 14 + k * 5} H${x + 18}" stroke="#B3AC9D" stroke-width="2.4" stroke-linecap="round"/>`).join('');
+  })).join(''),
+
+  // ---------- rotina: brinque e estude ----------
+  brinque: `<path d="M8 108 H112" stroke="${J}" stroke-width="5" stroke-linecap="round"/>
+    <rect x="14" y="70" width="36" height="36" rx="5" fill="${AZUL}" ${S}/>${txt6(32, 99, 'A', 26, '#fff')}
+    <rect x="52" y="70" width="36" height="36" rx="5" fill="${U}" ${S}/>${txt6(70, 99, 'B', 26, '#fff')}
+    <g transform="rotate(-10 52 50)"><rect x="34" y="32" width="36" height="36" rx="5" fill="${VERDE}" ${S}/>${txt6(52, 61, 'C', 26, '#fff')}</g>
+    <circle cx="98" cy="92" r="14" fill="${AMARELO}" ${S}/><path d="M84 92 Q98 82 112 92 M98 78 Q90 92 98 106" fill="none" stroke="${J}" stroke-width="3"/>
+    <path d="M86 26 l6 -6 M96 34 l9 -2 M78 18 l1 -9" stroke="${U}" stroke-width="4" stroke-linecap="round"/>`,
+  estude: `<path d="M6 108 H114" stroke="${J}" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="56" cy="40" r="22" fill="${PELE_NEUTRA}" ${S}/>
+    <path d="M34 38 C32 18 46 12 56 12 C68 12 80 18 78 38 C72 28 64 26 56 26 C48 26 40 28 34 38 Z" fill="${J}" ${S}/>
+    <path d="M47 44 Q51 47 55 44 M60 44 Q64 47 68 44" fill="none" stroke="${J}" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M14 70 Q35 62 56 72 Q77 62 98 70 L98 104 Q77 96 56 106 Q35 96 14 104 Z" fill="#fff" ${S}/>
+    <path d="M56 72 V106" fill="none" ${S}/>
+    <path d="M22 82 Q35 78 48 82 M22 92 Q35 88 48 92 M64 82 Q77 78 90 82" stroke="${C}" stroke-width="3" fill="none" stroke-linecap="round"/>
+    ${lapisDiag(72, 92, -60, 0.4)}
+    <rect x="98" y="62" width="16" height="46" rx="3" fill="${M}" ${S}/><rect x="102" y="54" width="14" height="10" rx="2" fill="${U}" stroke="${J}" stroke-width="3.5" transform="rotate(8 108 58)"/>`,
+
+  // ---------- alimentos ----------
+  biscoito: `<circle cx="60" cy="60" r="44" fill="#E2B86E"/>
+    <path d="${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2, r = i % 2 ? 41 : 46; return `${i ? 'L' : 'M'}${(60 + r * Math.cos(a)).toFixed(1)} ${(60 + r * Math.sin(a)).toFixed(1)}`; }).join(' ')} Z" fill="#E2B86E" ${S}/>
+    <circle cx="60" cy="60" r="32" fill="none" stroke="#B9873E" stroke-width="3"/>
+    ${[[48, 48], [72, 48], [60, 60], [48, 72], [72, 72]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="#B9873E"/>`).join('')}
+    <ellipse cx="46" cy="40" rx="9" ry="5" fill="#fff" opacity=".35" transform="rotate(-30 46 40)"/>`,
+  salgado: `<path d="M12 104 H108" stroke="${J}" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="60" cy="104" rx="42" ry="7" fill="#fff" ${S}/>
+    <path d="M60 14 C66 30 92 52 92 76 C92 94 78 102 60 102 C42 102 28 94 28 76 C28 52 54 30 60 14 Z" fill="#D9822B" ${S}/>
+    ${[[50, 50], [66, 46], [44, 70], [58, 64], [74, 70], [52, 86], [70, 88], [62, 30], [82, 80], [38, 84]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#A85A1A"/>`).join('')}
+    <path d="M44 56 Q40 66 42 76" fill="none" stroke="#F3C27E" stroke-width="5" stroke-linecap="round"/>`,
+  'limão': `<ellipse cx="46" cy="60" rx="36" ry="30" fill="#6DB33F" ${S} transform="rotate(-20 46 60)"/>
+    <path d="M14 70 L8 74 M78 46 L84 40" stroke="${J}" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="34" cy="50" rx="7" ry="10" fill="#fff" opacity=".4" transform="rotate(-30 34 50)"/>
+    <circle cx="86" cy="84" r="26" fill="#C8E59A" ${S}/><circle cx="86" cy="84" r="19" fill="#E3F2C6"/>
+    ${[0, 60, 120, 180, 240, 300].map(a => `<path transform="rotate(${a} 86 84)" d="M86 84 L86 67" stroke="#9CCB6A" stroke-width="3"/>`).join('')}
+    <circle cx="86" cy="84" r="26" fill="none" ${S}/>`,
+  batata: `<path d="M18 66 C14 40 40 26 64 30 C92 34 108 50 104 72 C100 94 76 100 52 96 C30 92 20 84 18 66 Z" fill="#C8955A" ${S}/>
+    ${[[40, 50], [70, 44], [86, 66], [56, 74], [34, 78]].map(([x, y]) => `<path d="M${x - 4} ${y} Q${x} ${y - 4} ${x + 4} ${y}" fill="none" stroke="#7A5230" stroke-width="3" stroke-linecap="round"/>`).join('')}
+    <ellipse cx="44" cy="44" rx="10" ry="5" fill="#fff" opacity=".35" transform="rotate(-20 44 44)"/>`,
+
+  // ---------- animais ----------
+  elefante: `<ellipse cx="22" cy="48" rx="20" ry="28" fill="#B9C0C6" ${S} transform="rotate(-10 22 48)"/><ellipse cx="98" cy="48" rx="20" ry="28" fill="#B9C0C6" ${S} transform="rotate(10 98 48)"/>
+    <ellipse cx="22" cy="48" rx="11" ry="17" fill="${ROSA}" opacity=".5" transform="rotate(-10 22 48)"/><ellipse cx="98" cy="48" rx="11" ry="17" fill="${ROSA}" opacity=".5" transform="rotate(10 98 48)"/>
+    <path d="M60 18 C82 18 90 36 88 54 C86 66 76 70 72 76 C70 86 72 96 80 102 Q86 106 84 112 Q72 114 64 104 C58 96 56 86 52 76 C42 70 32 64 32 50 C32 32 42 18 60 18 Z" fill="#9AA3AB" ${S}/>
+    <path d="M62 84 Q66 86 70 84 M62 94 Q66 96 70 94" fill="none" stroke="${J}" stroke-width="2.5" opacity=".5"/>
+    <path d="M44 70 Q40 80 46 84" fill="#fff" stroke="${J}" stroke-width="3" stroke-linejoin="round"/><path d="M80 70 Q86 80 80 84" fill="#fff" stroke="${J}" stroke-width="3" stroke-linejoin="round"/>
+    ${olhoP(48, 46, 4.5)}${olhoP(74, 46, 4.5)}`,
+  'leão': `${nuvem(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return [60 + 40 * Math.cos(a), 60 + 40 * Math.sin(a), 16]; }), '#B8601E')}
+    <circle cx="60" cy="60" r="38" fill="#B8601E"/>
+    <circle cx="36" cy="36" r="9" fill="#E8B04A" ${S}/><circle cx="84" cy="36" r="9" fill="#E8B04A" ${S}/>
+    <circle cx="60" cy="62" r="30" fill="#E8B04A" ${S}/>
+    <ellipse cx="60" cy="76" rx="16" ry="12" fill="#FBF1DE" ${S}/>
+    ${olhoP(48, 56, 4.5)}${olhoP(72, 56, 4.5)}
+    <path d="M53 68 H67 L60 75 Z" fill="#8E3A2C" stroke="${J}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M60 75 V80 M53 82 Q60 87 67 82" fill="none" stroke="${J}" stroke-width="3" stroke-linecap="round"/>`,
+  tigre: `${f('M22 44 L22 14 L48 28 Z', '#E8862A')}${f('M98 44 L98 14 L72 28 Z', '#E8862A')}
+    <path d="M27 36 L27 23 L39 30 Z M93 36 L93 23 L81 30 Z" fill="#fff"/>
+    <ellipse cx="60" cy="64" rx="44" ry="40" fill="#E8862A" ${S}/>
+    <path d="M60 26 V40 M50 28 L52 40 M70 28 L68 40 M18 56 H32 M16 68 H30 M102 56 H88 M104 68 H90 M22 82 L34 78 M98 82 L86 78" stroke="${J}" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="48" cy="86" rx="15" ry="12" fill="#fff" stroke="${J}" stroke-width="4"/><ellipse cx="72" cy="86" rx="15" ry="12" fill="#fff" stroke="${J}" stroke-width="4"/>
+    ${olhoP(44, 58, 5)}${olhoP(76, 58, 5)}
+    <path d="M51 70 H69 L60 79 Z" fill="#9C4A3A" stroke="${J}" stroke-width="3.5" stroke-linejoin="round"/>`,
+  cobra: `<path d="M16 96 C16 76 40 70 60 74 C84 78 104 72 102 54 C100 38 80 34 64 40 C48 46 36 40 38 28 C40 16 56 12 70 16" fill="none" stroke="${J}" stroke-width="20" stroke-linecap="round"/>
+    <path d="M16 96 C16 76 40 70 60 74 C84 78 104 72 102 54 C100 38 80 34 64 40 C48 46 36 40 38 28 C40 16 56 12 70 16" fill="none" stroke="${VERDE}" stroke-width="12" stroke-linecap="round"/>
+    <path d="M16 96 C16 76 40 70 60 74 C84 78 104 72 102 54 C100 38 80 34 64 40 C48 46 36 40 38 28" fill="none" stroke="${VERDE_CL}" stroke-width="4" stroke-dasharray="4 8" stroke-linecap="round"/>
+    <ellipse cx="78" cy="18" rx="15" ry="11" fill="${VERDE}" ${S}/>
+    <circle cx="82" cy="14" r="3" fill="${J}"/><circle cx="83" cy="13" r="1" fill="#fff"/>
+    <path d="M93 20 H104 M104 20 L110 16 M104 20 L110 24" fill="none" stroke="#D6362B" stroke-width="3" stroke-linecap="round"/>`,
+
+  // ---------- formas e sinais ----------
+  'raiz quadrada': `<path d="M10 66 L22 60 L38 98 L56 20 H112" fill="none" stroke="${U}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    ${txt6(84, 84, '9', 54)}`,
+  'potência': `${txt6(46, 98, '2', 82)}${txt6(90, 52, '3', 44, U)}`,
+  losango: `<path d="M60 8 L104 60 L60 112 L16 60 Z" fill="${ROSA}" ${S}/>`,
+  'pentágono': `<path d="M60 12 L106 46 L88 102 H32 L14 46 Z" fill="#E9C79A" ${S}/>`,
+
+  // ---------- disciplinas ----------
+  'Ciências': `<path d="M24 108 H96" stroke="${J}" stroke-width="7" stroke-linecap="round"/>
+    <path d="M60 104 Q84 100 84 76 V62" fill="none" stroke="${J}" stroke-width="12" stroke-linecap="round"/><path d="M60 104 Q84 100 84 76 V62" fill="none" stroke="${M}" stroke-width="6" stroke-linecap="round"/>
+    <rect x="34" y="72" width="44" height="9" rx="3" fill="${CINZA_CL}" stroke="${J}" stroke-width="4"/><rect x="44" y="68" width="24" height="5" rx="1" fill="${VIDRO}" stroke="${J}" stroke-width="2.5"/>
+    <g transform="rotate(-24 56 40)"><rect x="46" y="14" width="20" height="44" rx="4" fill="${M}" ${S}/><rect x="44" y="4" width="24" height="12" rx="3" fill="${J}"/><rect x="50" y="56" width="12" height="10" rx="2" fill="${CINZA_CL}" stroke="${J}" stroke-width="3.5"/></g>
+    <rect x="50" y="98" width="28" height="10" rx="3" fill="${M}" stroke="${J}" stroke-width="4"/>`,
+  'Química': QUIMICA_FRASCO,
+  Biologia: `${[0, 1, 2, 3, 4, 5, 6].map(i => { const y = 16 + i * 14, dx = 26 * Math.sin((y - 16) / 88 * Math.PI * 2); return `<path d="M${60 - dx} ${y} H${60 + dx}" stroke="${[U, AZUL, VERDE, LARANJA][i % 4]}" stroke-width="5" stroke-linecap="round"/>`; }).join('')}
+    <path d="${Array.from({ length: 45 }, (_, i) => { const y = 10 + i * 2.2; return `${i ? 'L' : 'M'}${(60 + 30 * Math.sin((y - 16) / 88 * Math.PI * 2)).toFixed(1)} ${y.toFixed(1)}`; }).join(' ')}" fill="none" stroke="${J}" stroke-width="7" stroke-linecap="round"/>
+    <path d="${Array.from({ length: 45 }, (_, i) => { const y = 10 + i * 2.2; return `${i ? 'L' : 'M'}${(60 - 30 * Math.sin((y - 16) / 88 * Math.PI * 2)).toFixed(1)} ${y.toFixed(1)}`; }).join(' ')}" fill="none" stroke="${J}" stroke-width="7" stroke-linecap="round"/>`,
+  'Física': `${[0, 60, 120].map(a => `<ellipse cx="60" cy="60" rx="48" ry="17" fill="none" stroke="${J}" stroke-width="5" transform="rotate(${a} 60 60)"/>`).join('')}
+    <circle cx="60" cy="60" r="11" fill="${U}" ${S}/>
+    ${[[108, 60], [36, 18.4], [36, 101.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="${AZUL}" stroke="${J}" stroke-width="3.5"/>`).join('')}`,
+  Espanhol: `<path d="M18 18 H102 Q112 18 112 28 V72 Q112 82 102 82 H54 L34 104 L36 82 H18 Q8 82 8 72 V28 Q8 18 18 18 Z" fill="#fff" ${S}/>
+    ${txt6(60, 60, '¡Hola!', 28, U)}`,
+  // três pessoas ligadas: a vida em sociedade
+  Sociologia: `<path d="M38 40 H82 M32 56 L50 80 M88 56 L70 80" stroke="${U}" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 9"/>
+    ${[[24, 24, AZUL, '#F1C7A5', '#8B5A3C'], [96, 24, VERDE, '#9B6443', '#1E1714'], [60, 76, '#8E77B5', '#C2704A', '#15110F']].map(([x, y, roupa, pele, cab]) =>
+      `<g transform="translate(${x} ${y}) scale(.84)"><path d="M-20 36 C-20 20 -10 14 0 14 C10 14 20 20 20 36 Z" fill="${roupa}" stroke="${J}" stroke-width="5" stroke-linejoin="round"/>
+      <circle cx="0" cy="0" r="12" fill="${pele}" stroke="${J}" stroke-width="5"/>
+      <path d="M-12 -1 C-12 -12 -6 -14 0 -14 C6 -14 12 -12 12 -1 C7 -7 -7 -7 -12 -1 Z" fill="${cab}" stroke="${J}" stroke-width="4" stroke-linejoin="round"/></g>`).join('')}`,
+  // coluna grega e a pergunta
+  Filosofia: `<path d="M74 16 H104 Q114 16 114 26 V44 Q114 54 104 54 H92 L82 66 L84 54 H74 Q64 54 64 44 V26 Q64 16 74 16 Z" fill="#fff" ${S}/>
+    ${txt6(89, 47, '?', 30, U)}
+    <rect x="12" y="98" width="52" height="12" rx="2" fill="${P}" ${S}/><rect x="18" y="88" width="40" height="10" fill="${P}" stroke="${J}" stroke-width="4"/>
+    <rect x="22" y="38" width="32" height="50" fill="${P}" ${S}/><path d="M30 42 V84 M38 42 V84 M46 42 V84" stroke="${J}" stroke-width="2.5" opacity=".55"/>
+    <path d="M12 30 Q12 22 20 24 H56 Q64 22 64 30 Q64 38 56 36 H20 Q12 38 12 30 Z" fill="${P}" ${S}/>
+    <circle cx="20" cy="30" r="3" fill="${J}" opacity=".5"/><circle cx="56" cy="30" r="3" fill="${J}" opacity=".5"/>`,
+  // compasso e esquadro
+  Geometria: `<path d="M8 106 L8 52 L62 106 Z" fill="#CFE3EE" fill-opacity=".85" ${S}/><path d="M20 94 V76 L38 94 Z" fill="#fff" stroke="${J}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M60 96 A40 40 0 0 1 110 70" fill="none" stroke="${U}" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>
+    <path d="M84 20 L62 96 M84 20 L106 74" stroke="${J}" stroke-width="9" stroke-linecap="round"/>
+    <path d="M84 20 L62 96 M84 20 L106 74" stroke="${CINZA_CL}" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M62 96 L60 104" stroke="${J}" stroke-width="3" stroke-linecap="round"/>
+    <path d="M106 74 L109 82" stroke="${U}" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="84" cy="20" r="8" fill="${U}" ${S}/><rect x="80" y="4" width="8" height="10" rx="2" fill="${J}"/>`,
+  Literatura: `<path d="M10 70 Q35 62 60 72 Q85 62 110 70 L110 108 Q85 100 60 110 Q35 100 10 108 Z" fill="${P}" ${S}/>
+    <path d="M60 72 V110" fill="none" ${S}/>
+    <path d="M20 82 Q35 78 50 82 M20 92 Q35 88 50 92 M70 82 Q85 78 100 82 M70 92 Q85 88 100 92" stroke="${C}" stroke-width="3" fill="none" stroke-linecap="round"/>
+    ${f('M56 10 C38 14 30 30 34 44 C38 58 54 64 66 58 C54 54 48 44 50 32 C52 22 54 16 56 10 Z', '#F4E3A1')}
+    ${f(estrela(82, 24, 10, 4.5), AMARELO)}${f(estrela(96, 50, 7, 3), AMARELO)}${f(estrela(20, 26, 6, 2.6), AMARELO)}`,
+});
+
 // ===== pictos-simples.js =====
 // Kauê · Apoio visual · versões simplificadas, usadas quando a figura sai pequena (no meio do texto)
 const PICTOS_SIMPLES = {
@@ -1091,13 +1388,13 @@ const CATEGORIAS = [
 
 // [palavra, categoria, sinônimos]
 const CATALOGO = [
-  // comandos (20)
+  // comandos (24)
   ['leia', 'comandos', 'ler, leitura, leiam'],
   ['escreva', 'comandos', 'escrever, escrevam'],
   ['copie', 'comandos', 'copiar, copiem'],
   ['complete', 'comandos', 'completar, preencha, preencher'],
   ['responda', 'comandos', 'responder, resposta, respondam'],
-  ['circule', 'comandos', 'circular, contorne, contornar'],
+  ['circule', 'comandos', 'circular'],
   ['sublinhe', 'comandos', 'sublinhar, grife, grifar'],
   ['marque X', 'comandos', 'marque, marcar, assinale, assinalar, x'],
   ['ligue', 'comandos', 'ligar, relacione, associe, associar'],
@@ -1111,8 +1408,12 @@ const CATALOGO = [
   ['observe', 'comandos', 'observar, olhe, olhar, veja, ver'],
   ['ouça', 'comandos', 'ouvir, escute, escutar'],
   ['fale', 'comandos', 'falar, diga, dizer'],
-  ['pense', 'comandos', 'pensar, reflita'],
-  // rotina da sala (14)
+  ['pense', 'comandos', 'pensar, reflita, refletir'],
+  ['contorne', 'comandos', 'contornar, contorno'],
+  ['apresente', 'comandos', 'apresentar, apresentação, exponha'],
+  ['explique', 'comandos', 'explicar, justifique, justificar'],
+  ['compare', 'comandos', 'comparar, comparação'],
+  // rotina da sala (20)
   ['entre', 'rotina', 'entrar, chegada, chegar'],
   ['sente', 'rotina', 'sentar, sente-se'],
   ['levante a mão', 'rotina', 'levantar a mão, mão levantada'],
@@ -1127,7 +1428,13 @@ const CATALOGO = [
   ['banheiro', 'rotina', 'ir ao banheiro'],
   ['recreio', 'rotina', 'intervalo, lanche'],
   ['vá para casa', 'rotina', 'ir para casa, saída, ir embora'],
-  // escola e materiais (16)
+  ['vá para a diretoria', 'rotina', 'diretoria, direção, ir para a diretoria'],
+  ['volte para a sala', 'rotina', 'volte para sala, voltar para a sala'],
+  ['vá para a quadra', 'rotina', 'quadra, ir para a quadra'],
+  ['pegue o material', 'rotina', 'pegar o material, pegue, pegar'],
+  ['brinque', 'rotina', 'brincar, brincadeira, brinquem'],
+  ['estude', 'rotina', 'estudar, estudem, estudo'],
+  // escola e materiais (18)
   ['escola', 'escola', 'colégio'],
   ['sala de aula', 'escola', 'sala, turma'],
   ['quadro', 'escola', 'lousa, quadro-negro, quadro branco'],
@@ -1144,7 +1451,9 @@ const CATALOGO = [
   ['cola', 'escola', 'cola branca, cola bastão'],
   ['lápis de cor', 'escola', 'lápis colorido, giz de cera'],
   ['computador', 'escola', 'notebook'],
-  // pessoas e família (8)
+  ['estojo', 'escola', ''],
+  ['canetinhas', 'escola', 'canetinha, hidrocor, caneta hidrográfica'],
+  // pessoas e família (12)
   ['família', 'pessoas', ''],
   ['mãe', 'pessoas', 'mamãe'],
   ['pai', 'pessoas', 'papai'],
@@ -1153,11 +1462,16 @@ const CATALOGO = [
   ['irmãos', 'pessoas', 'irmão, irmã'],
   ['bebê', 'pessoas', 'nenê'],
   ['amigos', 'pessoas', 'amigo, amiga, colegas'],
-  // acessibilidade (3)
+  ['tio', 'pessoas', 'titio'],
+  ['tia', 'pessoas', 'titia'],
+  ['primo', 'pessoas', ''],
+  ['prima', 'pessoas', ''],
+  // acessibilidade (4)
   ['cadeira de rodas', 'acessibilidade', 'cadeirante'],
   ['Libras', 'acessibilidade', 'língua de sinais, sinais, língua brasileira de sinais'],
   ['braile', 'acessibilidade', 'braille, escrita braile'],
-  // emoções (8)
+  ['legenda', 'acessibilidade', 'legendas, closed caption, cc'],
+  // emoções (12)
   ['feliz', 'emocoes', 'alegre, contente, alegria'],
   ['triste', 'emocoes', 'tristeza, chateado'],
   ['bravo', 'emocoes', 'com raiva, raiva, zangado'],
@@ -1166,7 +1480,11 @@ const CATALOGO = [
   ['calmo', 'emocoes', 'tranquilo, calma'],
   ['cansado', 'emocoes', 'cansaço, sono'],
   ['com dúvida', 'emocoes', 'dúvida, confuso'],
-  // formas e sinais (12)
+  ['enjoado', 'emocoes', 'enjoada, enjoo, náusea'],
+  ['envergonhado', 'emocoes', 'envergonhada, vergonha, tímido, tímida'],
+  ['ansioso', 'emocoes', 'ansiosa, ansiedade, nervoso, nervosa'],
+  ['esgotado', 'emocoes', 'esgotada, exausto, exausta, sem energia'],
+  // formas e sinais (16)
   ['círculo', 'numeros', 'bola, redondo'],
   ['quadrado', 'numeros', ''],
   ['triângulo', 'numeros', ''],
@@ -1179,7 +1497,11 @@ const CATALOGO = [
   ['maior que', 'numeros', 'maior'],
   ['menor que', 'numeros', 'menor'],
   ['metade', 'numeros', 'meio'],
-  // cores (10)
+  ['raiz quadrada', 'numeros', 'raiz, radical'],
+  ['potência', 'numeros', 'potenciação, expoente, ao quadrado, ao cubo'],
+  ['losango', 'numeros', ''],
+  ['pentágono', 'numeros', ''],
+  // cores (12)
   ['vermelho', 'cores', 'vermelha'],
   ['azul', 'cores', ''],
   ['amarelo', 'cores', 'amarela'],
@@ -1190,7 +1512,9 @@ const CATALOGO = [
   ['marrom', 'cores', ''],
   ['preto', 'cores', 'preta'],
   ['branco', 'cores', 'branca'],
-  // alimentos (12)
+  ['cinza', 'cores', 'cinzento, cinzenta'],
+  ['grafite', 'cores', 'cinza-escuro, cinza escuro'],
+  // alimentos (16)
   ['maçã', 'alimentos', ''],
   ['banana', 'alimentos', ''],
   ['laranja', 'alimentos', 'laranja (fruta)'],
@@ -1203,7 +1527,11 @@ const CATALOGO = [
   ['suco', 'alimentos', ''],
   ['bolo', 'alimentos', 'aniversário'],
   ['cenoura', 'alimentos', 'legume, verdura'],
-  // animais (12)
+  ['biscoito', 'alimentos', 'bolacha'],
+  ['salgado', 'alimentos', 'coxinha, salgadinho'],
+  ['limão', 'alimentos', ''],
+  ['batata', 'alimentos', ''],
+  // animais (16)
   ['cachorro', 'animais', 'cão'],
   ['gato', 'animais', ''],
   ['pássaro', 'animais', 'passarinho, ave'],
@@ -1216,7 +1544,11 @@ const CATALOGO = [
   ['abelha', 'animais', ''],
   ['formiga', 'animais', ''],
   ['onça', 'animais', ''],
-  // natureza e clima (12)
+  ['elefante', 'animais', ''],
+  ['leão', 'animais', 'leoa'],
+  ['tigre', 'animais', ''],
+  ['cobra', 'animais', 'serpente'],
+  // natureza e clima (20)
   ['sol', 'natureza', 'ensolarado'],
   ['lua', 'natureza', ''],
   ['estrela', 'natureza', ''],
@@ -1229,12 +1561,20 @@ const CATALOGO = [
   ['flor', 'natureza', ''],
   ['folha', 'natureza', ''],
   ['rio', 'natureza', ''],
+  ['mar', 'natureza', 'oceano, onda, ondas'],
+  ['montanha', 'natureza', 'morro, serra, monte'],
+  ['raio', 'natureza', 'relâmpago, trovão, tempestade'],
+  ['neve', 'natureza', 'nevar, nevando'],
+  ['ilha', 'natureza', ''],
+  ['floresta', 'natureza', 'mata, selva, bosque'],
+  ['deserto', 'natureza', ''],
+  ['lago', 'natureza', 'lagoa'],
   // lugares e transporte (12)
   ['casa', 'lugares', 'lar'],
   ['rua', 'lugares', ''],
   ['cidade', 'lugares', ''],
   ['campo', 'lugares', 'roça, sítio'],
-  ['praia', 'lugares', 'mar'],
+  ['praia', 'lugares', 'litoral'],
   ['hospital', 'lugares', 'posto de saúde'],
   ['mercado', 'lugares', 'supermercado, feira'],
   ['parque', 'lugares', 'praça'],
@@ -1255,9 +1595,9 @@ const CATALOGO = [
   ['tome banho', 'corpo', 'tomar banho, banho'],
   ['dormir', 'corpo', 'durma, sono'],
   ['comer', 'corpo', 'coma, refeição'],
-  // horas e dias (9)
+  // horas e dias (12)
   ['relógio', 'calendario', 'hora, horas, horário'],
-  ['calendário', 'calendario', 'data, mês'],
+  ['calendário', 'calendario', 'data'],
   ['dia', 'calendario', ''],
   ['noite', 'calendario', ''],
   ['manhã', 'calendario', 'de manhã'],
@@ -1265,15 +1605,26 @@ const CATALOGO = [
   ['ontem', 'calendario', ''],
   ['hoje', 'calendario', ''],
   ['amanhã', 'calendario', ''],
-  // disciplinas (8)
+  ['semana', 'calendario', 'semanal'],
+  ['mês', 'calendario', 'meses, mensal'],
+  ['ano', 'calendario', 'anos, anual'],
+  // disciplinas (16)
   ['Português', 'disciplinas', 'língua portuguesa'],
   ['Matemática', 'disciplinas', ''],
-  ['Ciências', 'disciplinas', ''],
+  ['Ciências', 'disciplinas', 'ciência'],
+  ['Biologia', 'disciplinas', ''],
+  ['Química', 'disciplinas', ''],
+  ['Física', 'disciplinas', ''],
   ['História', 'disciplinas', ''],
   ['Geografia', 'disciplinas', ''],
   ['Artes', 'disciplinas', 'arte'],
   ['Educação Física', 'disciplinas', 'educação física'],
   ['Inglês', 'disciplinas', 'língua inglesa'],
+  ['Espanhol', 'disciplinas', 'língua espanhola'],
+  ['Literatura', 'disciplinas', ''],
+  ['Sociologia', 'disciplinas', ''],
+  ['Filosofia', 'disciplinas', ''],
+  ['Geometria', 'disciplinas', ''],
 ].map(([palavra, cat, sin]) => ({ palavra, cat, sin: sin ? sin.split(',').map(x => x.trim()) : [] }));
 
 // ===== api.js =====
@@ -1319,7 +1670,7 @@ function pictogramaHTML(termo, { simples = true } = {}) {
 const NOMES_TURMA = {
   gael: 'Prof. Gael', 'prof gael': 'Prof. Gael', 'professor gael': 'Prof. Gael',
   jade: 'Prof.ª Jade', 'prof jade': 'Prof.ª Jade', 'profa jade': 'Prof.ª Jade', 'prof a jade': 'Prof.ª Jade', 'professora jade': 'Prof.ª Jade',
-  davi: 'Davi', alex: 'Alex', igor: 'Igor', lais: 'Laís', cleo: 'Cléo', olga: 'Olga', ruby: 'Ruby', eric: 'Eric',
+  davi: 'Davi', alex: 'Alex', igor: 'Igor', lais: 'Laís', cleo: 'Cléo', olga: 'Olga', ruby: 'Ruby', eric: 'Eric', noah: 'Noah', malu: 'Malu',
 };
 const EXPRESSOES = ['neutro', 'feliz', 'triste', 'pensando', 'surpreso', 'bravo'];
 const SINONIMOS_EXPR = {
