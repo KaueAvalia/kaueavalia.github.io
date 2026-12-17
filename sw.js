@@ -1,5 +1,5 @@
 // Kauê — funciona sem internet: guarda os arquivos do app no aparelho
-const VERSAO = 'kaue-v1.12.1';
+const VERSAO = 'kaue-v1.12.2';
 const ARQUIVOS = [
   './',
   'app/',

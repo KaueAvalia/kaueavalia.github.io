@@ -159,13 +159,25 @@
 </article>
 
 </main>
-<footer class="portal-rodape"><div class="barra">
-  <img src="img/logo-gustavo.png" alt="Gustavo Valentino | Educação e Comunicação">
-  <div class="contatos"><span class="slogan">Da prova à nota, num voo só.</span><small>Um projeto de Gustavo Valentino · Kauê 1.12.1, gratuito, em fase de testes</small>
-    <a href="mailto:kaueavalia@gmail.com"><b>Kauê</b> kaueavalia@gmail.com</a> · <a href="https://www.instagram.com/kaueavalia/"><b>Instagram</b> @kaueavalia</a><br>
-    <a href="https://vejaogustavo.github.io"><b>Site</b> vejaogustavo.github.io</a> · <a href="https://www.instagram.com/vejaogustavo/"><b>Instagram</b> @vejaogustavo</a> · <a href="https://www.youtube.com/@vejaogustavo"><b>YouTube</b> @vejaogustavo</a>
-    <small>O Kauê é uma ferramenta de apoio: o conteúdo, as notas e os resultados são de responsabilidade de quem usa. As provas, aulas e notas ficam no seu aparelho. <a href="termos.html">Termos de uso e privacidade</a> · <a href="opiniao.html">Dar opinião</a></small></div>
-</div></footer>
+<footer class="portal-rodape">
+  <div class="rodape-grade">
+    <div class="rodape-marca">
+      <a href="index.html" aria-label="Kauê, página inicial"><img src="img/logo-sobre-jenipapo.png" alt="Kauê" width="103" height="40"></a>
+      <p><span class="slogan">Da prova à nota, num voo só.</span>Gratuito, sem cadastro. As provas, as aulas e as notas ficam no seu aparelho.</p>
+    </div>
+    <nav class="rodape-col" aria-label="Kauê"><h2>Kauê</h2>
+      <a href="app/">Abrir o app</a><a href="como-usar.html">Como usar</a><a href="tutorial.html">Tutorial</a><a href="sobre.html">Sobre</a><a href="termos.html">Termos de uso e privacidade</a><a href="opiniao.html">Dar opinião</a>
+    </nav>
+    <div class="rodape-col"><h2>Contato</h2>
+      <a href="mailto:kaueavalia@gmail.com">kaueavalia@gmail.com</a><a href="https://www.instagram.com/kaueavalia/">Instagram @kaueavalia</a>
+      <a href="https://vejaogustavo.github.io">vejaogustavo.github.io</a><a href="https://www.instagram.com/vejaogustavo/">Instagram @vejaogustavo</a><a href="https://www.youtube.com/@vejaogustavo">YouTube @vejaogustavo</a>
+    </div>
+  </div>
+  <div class="rodape-base">
+    <p>Kauê 1.12.2 © 2026, em fase de testes. O Kauê é uma ferramenta de apoio: o conteúdo, as notas e os resultados são de responsabilidade de quem usa.</p>
+    <a class="rodape-autor" href="https://vejaogustavo.github.io"><span>Um projeto de</span><img src="img/logo-gustavo.png" alt="Gustavo Valentino | Educação e Comunicação" width="201" height="52"></a>
+  </div>
+</footer>
 <script>
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname)))
     navigator.serviceWorker.register('sw.js').catch(() => {});

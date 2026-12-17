@@ -76,8 +76,75 @@ export async function telaCorrigirEscolha() {
       <ol class="passos-simples"><li>${turmas.length ? 'Abra a turma' : '<a href="#/turma/nova">Cadastre a turma</a> com a lista de alunos'}.</li>
       <li>Na planilha, toque em <b>+ Avaliação</b> e escolha <b>Prova do Kauê</b>.</li>
       <li>Volte aqui, ou toque em <b>Corrigir</b> no topo da coluna.</li></ol>
+      <p>Ou abra a prova em <a href="#/provas">Provas</a> e toque em <b>Corrigir</b>: o Kauê põe a prova na turma que você escolher.</p>
       <a class="botao principal" href="${turmas.length ? '#/turmas' : '#/turma/nova'}">${turmas.length ? 'Ir para as turmas' : 'Cadastrar a primeira turma'}</a></div>` : ''}
     <p class="ajuda">Provas corrigidas à mão, fora do Kauê, entram direto na planilha da turma, numa coluna de nota lançada à mão.</p>`;
+}
+
+// ---------- corrigir a partir da prova: escolhe a turma e entra na correção pelo código ----------
+export async function telaCorrigirProva(provaId) {
+  const dados = await carregarProva(provaId);
+  if (!dados) { location.hash = '#/provas'; return; }
+  const { prova, res } = dados;
+  const montadas = montarTudo(prova, res);
+  const nomeProva = prova.titulo || 'Prova';
+  const turmas = [];
+  for (const bruta of (await db.todos('turmas')).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))) turmas.push(await pegarTurma(bruta.id));
+  const usos = [];
+  for (const t of turmas) {
+    const alunos = alunosEmOrdem(t);
+    for (const av of t.avaliacoes.filter(a => a.tipo === 'kaue' && a.provaId === prova.id)) {
+      const feitas = alunos.filter(a => notaDe(t, av.id, a.id) != null || faltou(t, av.id, a.id)).length;
+      const periodo = (t.periodos || []).find(p => p.id === av.periodoId);
+      usos.push({ t, av, feitas, total: alunos.length, periodo: periodo ? periodo.nome : '' });
+    }
+  }
+  const linha = i => `<a class="cartao prova-item" href="#/turma/${i.t.id}/corrigir/${i.av.id}">
+      <div class="prova-num">${i.feitas}/${i.total}</div>
+      <div><h3>${esc(i.t.nome)}</h3><p class="meta">${[i.av.nome, i.periodo].filter(Boolean).map(esc).join(' · ')}</p>
+      <div class="progresso fino" aria-hidden="true"><span style="width:${i.total ? i.feitas / i.total * 100 : 0}%"></span></div></div></a>`;
+  const comProva = new Set(usos.map(u => u.t.id));
+  const semProva = turmas.filter(t => !comProva.has(t.id));
+  const primeira = semProva[0] || turmas[0];
+  // o período sugerido é o da última avaliação lançada na turma (o período em que ela está agora)
+  const periodoSugerido = t => { const ult = t && t.avaliacoes.length ? t.avaliacoes[t.avaliacoes.length - 1].periodoId : null; return t && t.periodos.some(p => p.id === ult) ? ult : (t && t.periodos[0] ? t.periodos[0].id : ''); };
+  const opcoesPeriodo = t => { const suger = periodoSugerido(t); return (t ? t.periodos : []).map(p => `<option value="${p.id}" ${p.id === suger ? 'selected' : ''}>${esc(p.nome)}</option>`).join(''); };
+  const tituloForm = !usos.length ? 'Em qual turma?' : semProva.length ? 'Corrigir em outra turma' : 'Pôr esta prova de novo numa turma';
+  const ajudaForm = !usos.length || semProva.length ? 'A nota de cada aluno vai para a planilha da turma, numa coluna com o nome da prova.'
+    : 'Só se quiser mais uma coluna na planilha, como a mesma prova em outro período. Para continuar a correção, toque na turma acima.';
+
+  tela().innerHTML = `<section class="cabeca"><div><p class="sobre"><a href="#/prova/${prova.id}">‹ Prova nº ${String(prova.numero).padStart(3, '0')}</a></p>
+      <h1>Corrigir: ${esc(nomeProva)}</h1><p class="meta">Escolha a turma. Depois, digite o código impresso na folha de cada aluno e marque as respostas.</p></div></section>
+    <div class="cartao"><h2>Os códigos desta prova</h2>
+      <div class="codigos-prova">${montadas.map(m => `<span class="codigo-chip"><b>${m.adaptada ? 'Adaptada' : 'Versão ' + m.letra}</b> ${m.codigo}</span>`).join('')}</div>
+      <p class="ajuda">Nesta correção, o Kauê só aceita estes códigos e abre o gabarito da versão certa. Se aparecer o código de outra prova, ele avisa.</p></div>
+    ${usos.length ? `<h2 class="titulo-secao">Turmas com esta prova</h2><div class="lista">${usos.map(linha).join('')}</div>` : ''}
+    ${turmas.length ? `<div class="cartao form" id="novaCorrecao"><h2>${tituloForm}</h2>
+      <p class="ajuda">${ajudaForm}</p>
+      <label class="rotulo" for="turma">Turma</label><select id="turma" class="campo-form">${turmas.map(t => `<option value="${t.id}" ${t === primeira ? 'selected' : ''}>${esc(t.nome)}${t.disciplina ? ' · ' + esc(t.disciplina) : ''}${comProva.has(t.id) ? ' (já tem esta prova)' : ''}</option>`).join('')}</select>
+      <label class="rotulo" for="per">Período</label><select id="per" class="campo-form">${opcoesPeriodo(primeira)}</select>
+      <label class="rotulo" for="nome">Nome da coluna na planilha</label><input id="nome" class="campo-form" value="${esc(nomeProva)}">
+      <label class="rotulo" for="valor">Quanto vale na planilha</label><input id="valor" class="campo-form curto" inputmode="decimal" value="10">
+      <p class="ajuda">A prova tem ${num(res.resumo.somaValores)} pontos. O Kauê converte a nota para o valor da planilha.</p>
+      <div class="acoes"><button class="botao principal" id="comecar">Começar a correção</button></div></div>`
+    : `<div class="cartao vazio"><h2>Falta a turma</h2><p>A nota de cada aluno vai para a planilha da turma. Cadastre a turma com a lista de alunos e volte aqui.</p>
+      <a class="botao principal" href="#/turma/nova">Cadastrar a turma</a></div>`}`;
+
+  const sel = $('#turma');
+  if (!sel) return;
+  sel.addEventListener('change', () => { $('#per').innerHTML = opcoesPeriodo(turmas.find(t => t.id === sel.value)); });
+  $('#comecar').addEventListener('click', async () => {
+    const valor = lerNumero($('#valor').value);
+    if (!valor || Number.isNaN(valor) || valor <= 0) { aviso('Informe quanto a prova vale na planilha.', 'erro'); return; }
+    const t = await pegarTurma(sel.value);
+    if (!t) return;
+    const cb = await carimbo();
+    const av = { id: uid(), periodoId: $('#per').value || t.periodos[0].id, nome: $('#nome').value.trim() || nomeProva, tipo: 'kaue', provaId: prova.id, valorMax: valor, alterado: cb.em };
+    t.avaliacoes.push(av);
+    await salvarTurma(t, cb);
+    aviso(`A prova entrou na planilha do ${t.nome}.`);
+    location.hash = `#/turma/${t.id}/corrigir/${av.id}`;
+  });
 }
 
 // ---------- criar ou editar a turma ----------

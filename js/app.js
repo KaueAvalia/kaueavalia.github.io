@@ -6,7 +6,7 @@ import { provaHTML, partesDaProva, gabaritoHTML, cssPaginas, chaveImagem, FONTES
 import { diagramar, textoDoEncaixe, avisoDoEncaixe } from './diagramar.js';
 import * as db from './db.js';
 import { backupCompleto, backupDaProva, lerBackup, restaurar, resumoEmLinhas } from './backup.js';
-import { telaTurmas, telaTurmaForm, telaTurma, telaAlunos, telaAvaliacao, telaCorrigirEscolha, telaCorrigirLista, telaCorrigir, telaImprimirTurma } from './telas-turmas.js';
+import { telaTurmas, telaTurmaForm, telaTurma, telaAlunos, telaAvaliacao, telaCorrigirEscolha, telaCorrigirProva, telaCorrigirLista, telaCorrigir, telaImprimirTurma } from './telas-turmas.js';
 import { telaAulas, telaAulaTexto, telaAula, telaImprimirAula, telaSlides } from './telas-aulas.js';
 import { telaNova, telaProvaFormulario, telaAulaFormulario } from './telas-formulario.js';
 import { telaAgenda, telaSemana, telaHorarios, telaPlanejamento, telaPlano, telaCalendario, telaPlanilhaAgenda, telaColarPlanejamento, telaImprimirAgenda, cartaoHoje } from './telas-agenda.js';
@@ -17,7 +17,7 @@ import { aparelho, carimbo, nomearAparelho, descreverCarimbo, dataHora, sufixoAr
 import { conferirFiguras, pictogramaHTML } from './banco-imagens.js';
 import { $, $$, esc, uid, num, dataCurta, NOMES_TIPO, baixar, nomeArquivo, medirImagem, prepararImagem, aviso, AVISO_APOIO, AVISO_IMPRIMIR, CHAVE_FIGURAS_PB, ligarChaveFigurasPB } from './util.js';
 
-const VERSAO_APP = '1.12.1';
+const VERSAO_APP = '1.12.2';
 // mude a data quando os termos mudarem: o aviso de primeiro uso aparece de novo em todos os aparelhos
 const VERSAO_TERMOS = '2026-12-05';
 const tela = () => document.getElementById('tela');
@@ -56,6 +56,7 @@ const rotas = [
   [/^#\/nova\/colar$/, () => telaTexto(null)],
   [/^#\/nova\/formulario$/, () => telaProvaFormulario(null)],
   [/^#\/prova\/([^/]+)$/, m => telaProva(m[1])],
+  [/^#\/prova\/([^/]+)\/corrigir$/, m => telaCorrigirProva(m[1])],
   [/^#\/prova\/([^/]+)\/texto$/, m => telaTexto(m[1])],
   [/^#\/prova\/([^/]+)\/formulario$/, m => telaProvaFormulario(m[1])],
   [/^#\/imprimir\/([^/]+)\/([^/]+)$/, m => telaImprimir(m[1], m[2])],
@@ -124,6 +125,18 @@ async function navegar() {
 }
 
 // ---------- início ----------
+// ícones dos atalhos do Início (traço em palha, destaque em urucum)
+const _ic = (corpo) => `<svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${corpo}</svg>`;
+const _u = 'stroke="#E06A4F"';
+const ICONES_INICIO = {
+  prova: _ic(`<path d="M8 4h11l6 6v18H8z"/><path d="M19 4v6h6"/><path d="M12 15h6M12 20h4"/><path ${_u} d="M22 18v8M18 22h8"/>`),
+  aula: _ic(`<rect x="4" y="5" width="24" height="15" rx="1.5"/><path d="M16 20v4M11 28l5-4 5 4"/><path ${_u} d="M9 15l4-4 3 3 5-5"/>`),
+  corrigir: _ic(`<path d="M8 4h16v24H8z"/><path d="M12 10h8M12 15h5"/><path ${_u} d="M12 22l3 3 6-7"/>`),
+  turmas: _ic(`<circle cx="11" cy="10" r="4"/><path d="M4 26c0-5 3-8 7-8s7 3 7 8"/><circle cx="22" cy="11" r="3.2"/><path d="M19 18.5c1-.4 2-.5 3-.5 3.5 0 6 2.6 6 7"/><path ${_u} d="M22 26h6"/>`),
+  agenda: _ic(`<rect x="4" y="7" width="24" height="21" rx="2"/><path d="M4 13h24M10 4v6M22 4v6"/><path ${_u} d="M10 19h3M16 19h3M10 24h3"/>`),
+  banco: _ic(`<rect x="5" y="3" width="22" height="26" rx="3"/><circle cx="16" cy="13" r="6"/><path d="M13.5 14.5c1.4 1.4 3.6 1.4 5 0"/><path ${_u} d="M11 24h10"/>`),
+};
+
 async function telaInicio() {
   const [provas, aulas, turmas, escolas] = await Promise.all(['provas', 'aulas', 'turmas', 'escolas'].map(l => db.todos(l)));
   const hoje = await cartaoHoje();
@@ -138,7 +151,7 @@ async function telaInicio() {
   const comece = !escondido && passos.some(p => !p.feito) ? `<div class="cartao comece-aqui"><div class="comece-topo"><h2>Comece aqui</h2><button class="botao pequeno sutil" id="esconderComece">Esconder</button></div>
       <p class="ajuda">Cada parte funciona sozinha: use só o que precisar.</p>
       <ol class="passos-comece">${passos.map(p => `<li class="${p.feito ? 'feito' : ''}"><b>${p.titulo}</b>${p.feito ? ' <span class="ok-passo">feito</span>' : ''}<p>${p.texto}</p>${p.feito ? '' : `<p class="acao-passo">${p.acao}</p>`}</li>`).join('')}</ol></div>` : '';
-  const atalho = (href, titulo, texto) => `<a class="atalho" href="${href}"><b>${titulo}</b><span>${texto}</span></a>`;
+  const atalho = (href, titulo, texto, icone, classe = '') => `<a class="atalho ${classe}" href="${href}"><i class="atalho-icone" aria-hidden="true">${ICONES_INICIO[icone]}</i><b>${titulo}</b><span>${texto}</span></a>`;
   const recentes = [
     ...provas.map(p => ({ em: p.atualizadaEm || '', href: `#/prova/${p.id}`, tipo: 'Prova', nome: p.titulo || 'Prova sem título', quando: p.alterada || p.atualizadaEm })),
     ...aulas.map(a => ({ em: a.atualizadaEm || '', href: `#/aula/${a.id}`, tipo: 'Aula', nome: a.titulo || 'Aula sem título', quando: a.alterada || a.atualizadaEm })),
@@ -158,11 +171,12 @@ async function telaInicio() {
     ${comece}
     ${hoje}
     <div class="atalhos">
-      ${atalho('#/nova', 'Nova prova', 'Com a IA, no Word ou no formulário. O Kauê faz as versões, o gabarito e as folhas.')}
-      ${atalho('#/aula/nova', 'Nova aula', 'Com a IA, no Word ou no formulário: roteiro, apostila, adaptadas, slides e o resumo para o diário.')}
-      ${atalho('#/corrigir', 'Corrigir provas', 'Digite o código da folha do aluno e marque as respostas.')}
-      ${atalho('#/turmas', 'Turmas e notas', 'A planilha de cada turma, por trimestre ou bimestre.')}
-      ${hoje ? '' : atalho('#/agenda', 'Agenda', 'Os horários, o planejamento de cada turma e o resumo para o diário.')}
+      ${atalho('#/nova', 'Nova prova', 'Com a IA, no Word ou no formulário. O Kauê faz as versões, o gabarito e as folhas.', 'prova')}
+      ${atalho('#/aula/nova', 'Nova aula', 'Com a IA, no Word ou no formulário: roteiro, apostila, adaptadas, slides e o resumo para o diário.', 'aula')}
+      ${atalho('#/corrigir', 'Corrigir provas', 'Digite o código da folha do aluno e marque as respostas.', 'corrigir')}
+      ${atalho('#/turmas', 'Turmas e notas', 'A planilha de cada turma, por trimestre ou bimestre.', 'turmas')}
+      ${hoje ? '' : atalho('#/agenda', 'Agenda', 'Os horários, o planejamento de cada turma e o resumo para o diário.', 'agenda', 'agenda')}
+      ${atalho('#/banco', 'Pictogramas', 'O banco de imagens: as figuras e os personagens do apoio visual, para provas e aulas.', 'banco', 'banco')}
     </div>
     ${lembrete}
     ${recentes.length ? `<h2 class="titulo-secao">Continue de onde parou</h2><div class="lista recentes">${recentes.map(r => `<a class="cartao prova-item" href="${r.href}">
@@ -232,6 +246,7 @@ function iphoneSemInstalar() {
 
 // ---------- novidades: o que mudou em cada versão ----------
 const NOVIDADES = [
+  ['1.12.2', '16/12/2026', ['Corrigir direto da prova: abra a prova em Provas e toque em Corrigir. Escolha a turma, e o Kauê só aceita os códigos daquela prova, abrindo o gabarito da versão certa.', 'Início com ícones em cada atalho e um atalho novo, Pictogramas, que abre o banco de imagens.', 'O site ganhou um rodapé novo, com os links e os contatos organizados em colunas.']],
   ['1.12.1', '06/12/2026', ['Banco de imagens maior: 222 figuras. Chegaram contorne, apresente, explique e compare; vá para a diretoria, volte para a sala, vá para a quadra, pegue o material, brinque e estude; estojo e canetinhas; biscoito, salgado, limão e batata; elefante, leão, tigre e cobra; raiz quadrada, potência, losango e pentágono; tio, tia, primo e prima; legenda; enjoado, envergonhado, ansioso e esgotado; cinza e grafite; mar, montanha, raio, neve, ilha, floresta, deserto e lago; semana, mês e ano.', 'Disciplinas novas no banco: Biologia, Química, Física, Espanhol, Literatura, Sociologia, Filosofia e Geometria. Ciências ganhou um microscópio; o frasco ficou com Química.', 'Dois personagens novos para as cenas de quadrinho: Noah e Malu, adolescentes. Agora são 12.', 'O Assistente Kauê – Prova e o Assistente Kauê – Aula trazem a lista nova de figuras e personagens.']],
   ['1.12.0', '05/12/2026', ['Assistente Kauê: um nome, três arquivos (Prova, Aula e Planejamento), menores para caber nos planos gratuitos do ChatGPT e do Gemini. Um leva ao outro: o planejamento entrega um resumo para a aula, e a aula, um resumo para a prova. Baixe em Mais › Modelos e Assistentes.', 'Agenda › Planejamento › Colar da IA: cole o planejamento que o Assistente Kauê – Planejamento montou, e cada aula ganha a sua data, pulando os feriados.', 'Observações: anote o que você observa de cada aluno ou da turma, com a data e o tipo. A ficha do conselho de classe sai pronta, com as notas do período, para imprimir ou baixar em Word. Fica na turma, em Mais › Observações e na Agenda, depois de Aula dada.', 'Senha das Observações, se você quiser: 6 números, com lembrete e código de recuperação. Ninguém consegue recuperar a senha por você, por isso leia as orientações antes de ligar.', 'Ajuda por tarefa: em Mais › Ajuda, escolha o que quer fazer e veja o passo a passo. As telas principais ganharam o botão Como fazer?.', 'Vídeos curtos, de menos de um minuto e só com legendas, na página Como usar do site: um para cada parte do Kauê.', 'Termos de uso na versão 5: incluem as Observações e a senha. Nada sai do seu aparelho.']],
   ['1.11.0', '01/12/2026', ['Apoio visual: um banco com 168 figuras desenhadas para o Kauê. Escreva [PICTOGRAMA: palavra] no texto da prova ou da aula e a figura sai com a palavra embaixo.', 'Cenas de quadrinho com 10 personagens: uma linha "fala: Davi feliz | texto" ou "pensa: Cléo pensando | texto" vira um balão.', 'Mais › Banco de imagens, para procurar as figuras e copiar a marcação; no formulário, o botão + Figura do banco.', 'Na impressão com figuras, a chave Figuras em preto e branco, para fotocópia. No Word, as figuras e as cenas também saem.', 'Termos de uso na versão 4: incluem as figuras e os personagens do banco de imagens e dizem como podem ser usados. Nada mudou no uso dos dados.']],
@@ -431,7 +446,8 @@ async function telaProva(id) {
   tela().innerHTML = `
     <section class="cabeca"><div><p class="sobre">Prova nº ${String(prova.numero).padStart(3, '0')}</p><h1>${esc(prova.titulo || 'Prova')}</h1>
       <p class="meta">${[res.prova.disciplina, res.prova.turma || res.prova.serie, res.prova.periodo].filter(Boolean).map(esc).join(' · ')} · ${res.questoes.length} questões · ${num(res.resumo.somaValores)} pontos</p>
-      <p class="meta pequeno carimbo">${prova.criada || prova.criadaEm ? `Criada em ${esc(descreverCarimbo(prova.criada || prova.criadaEm))}` : ''}${prova.alterada && (!prova.criada || prova.alterada.em !== prova.criada.em) ? ` · Alterada em ${esc(descreverCarimbo(prova.alterada))}` : ''}${prova.impressao && prova.impressao.aparelho ? ` · Impressa em ${esc(descreverCarimbo(prova.impressao.aparelho))}` : ''}</p></div></section>
+      <p class="meta pequeno carimbo">${prova.criada || prova.criadaEm ? `Criada em ${esc(descreverCarimbo(prova.criada || prova.criadaEm))}` : ''}${prova.alterada && (!prova.criada || prova.alterada.em !== prova.criada.em) ? ` · Alterada em ${esc(descreverCarimbo(prova.alterada))}` : ''}${prova.impressao && prova.impressao.aparelho ? ` · Impressa em ${esc(descreverCarimbo(prova.impressao.aparelho))}` : ''}</p></div>
+      <a class="botao principal" href="#/prova/${prova.id}/corrigir">Corrigir</a></section>
     ${res.erros.length ? `<div class="cartao com-erros"><b>O texto desta prova tem erros.</b> <a href="#/prova/${id}/texto">Corrigir</a></div>` : ''}
     ${mudou ? `<div class="cartao lembrete"><b>A prova mudou depois da impressão de ${dataCurta(prova.impressao.em)}.</b> As folhas já impressas não batem com as versões de agora. Imprima de novo.</div>` : ''}
 
@@ -469,6 +485,11 @@ async function telaProva(id) {
         <button class="botao" data-word="gabarito">Gabarito em Word</button>
       </div>
       <p class="ajuda">O código vai impresso em cada folha. Na correção, você digita o código e o Kauê sabe qual gabarito usar.</p>
+    </div>
+
+    <div class="cartao destaque-corrigir"><h2>6. Corrigir</h2>
+      <p>Depois de aplicar a prova: escolha a turma, digite o código de cada folha e marque as respostas. O Kauê só aceita os códigos desta prova (${montadas.map(m => m.codigo).join(', ')}).</p>
+      <div class="acoes"><a class="botao principal" href="#/prova/${prova.id}/corrigir">Corrigir esta prova</a></div>
     </div>
 
     <div class="cartao"><h2>Mais</h2><div class="acoes">
@@ -518,6 +539,7 @@ async function telaProva(id) {
     await db.apagarArquivosDe(prova.id); await db.apagar('provas', prova.id); await db.apagar('config', `rascunho:prova:${prova.id}`);
     aviso('Prova excluída.'); location.hash = '#/provas';
   });
+  botaoComoFazer(location.hash);
 }
 
 async function salvarCfg(prova) {
